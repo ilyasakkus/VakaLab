@@ -34,8 +34,8 @@
         if(new TextEncoder().encode(text).length>60001)throw new Error('Metin sınırı aşıldı.');
         return doc;
     }
-    function render(delta){
-        let doc;try{doc=normalize(delta);}catch{return '';}
+    function render(delta,expected){
+        let doc;try{doc=normalize(delta,expected);}catch{return '';}
         const lines=[];let fragments=[];
         for(const op of doc.ops){const attrs=op.attributes||{},parts=op.insert.split('\n');
             for(let i=0;i<parts.length;i++){
@@ -44,7 +44,10 @@
             }
         }
         const out=[];let list='';const close=()=>{if(list){out.push('</'+list+'>');list='';}};
-        for(const line of lines){const classes=[line.attrs.align?'ql-align-'+line.attrs.align:'',line.attrs.indent?'ql-indent-'+line.attrs.indent:''].filter(Boolean).join(' '),attr=classes?' class="'+classes+'"':'';if(line.attrs.list){const tag=line.attrs.list==='ordered'?'ol':'ul';if(list!==tag){close();list=tag;out.push('<'+tag+'>');}out.push('<li'+attr+'>'+line.html+'</li>');}else{close();const tag=line.attrs.header?'h'+Math.min(6,line.attrs.header+2):line.attrs.blockquote?'blockquote':'p';out.push('<'+tag+attr+'>'+line.html+'</'+tag+'>');}}
+        for(const line of lines){
+            // DOM ranges over formatted case text must count the same newlines as its stored text.
+            if(out.length)out.push('\n');
+            const classes=[line.attrs.align?'ql-align-'+line.attrs.align:'',line.attrs.indent?'ql-indent-'+line.attrs.indent:''].filter(Boolean).join(' '),attr=classes?' class="'+classes+'"':'';if(line.attrs.list){const tag=line.attrs.list==='ordered'?'ol':'ul';if(list!==tag){close();list=tag;out.push('<'+tag+'>');}out.push('<li'+attr+'>'+line.html+'</li>');}else{close();const tag=line.attrs.header?'h'+Math.min(6,line.attrs.header+2):line.attrs.blockquote?'blockquote':'p';out.push('<'+tag+attr+'>'+line.html+'</'+tag+'>');}}
         close();return out.join('');
     }
     function toolbar(doc){
@@ -67,7 +70,7 @@
         wrapper.className='student-rich-editor';wrapper.dataset.editorFor=textarea.id;host.id=textarea.id+'-editor';footer.className='rich-editor-footer';
         textarea.before(wrapper);wrapper.append(textarea);const bar=textarea.disabled?null:toolbar(doc);if(bar)wrapper.append(bar);wrapper.append(host,footer);
         const icons=root.Quill.import('ui/icons');icons.undo='<svg viewBox="0 0 18 18"><path class="ql-stroke" d="M5 5H2V2M2 5a7 7 0 1 1 0 8"/></svg>';icons.redo='<svg viewBox="0 0 18 18"><path class="ql-stroke" d="M13 5h3V2m0 3a7 7 0 1 0 0 8"/></svg>';
-        const quill=new root.Quill(host,{theme:'snow',readOnly:textarea.disabled,formats,placeholder:textarea.disabled?'':'Yanıtınızı buraya yazın…',modules:{toolbar:bar?{container:bar,handlers:{undo(){this.quill.history.undo();},redo(){this.quill.history.redo();}}}:false,history:{delay:800,maxStack:100,userOnly:true}}});
+        const quill=new root.Quill(host,{theme:'snow',readOnly:textarea.disabled,formats,placeholder:textarea.disabled?'':(options.placeholder??'Yanıtınızı buraya yazın…'),modules:{toolbar:bar?{container:bar,handlers:{undo(){this.quill.history.undo();},redo(){this.quill.history.redo();}}}:false,history:{delay:800,maxStack:100,userOnly:true}}});
         let initial=fromText(textarea.value);if(options.delta){try{initial=normalize(options.delta,textarea.value);}catch{}}
         quill.setContents(initial,'silent');quill.history.clear();
         if(label){label.id=label.id||textarea.id+'-label';quill.root.setAttribute('aria-labelledby',label.id);}

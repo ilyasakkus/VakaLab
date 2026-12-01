@@ -43,4 +43,26 @@ richCheck($snap['rich_text']['final_decision']===$draft['rich_text']['final_deci
 richCheck(!isset($snap['rich_text']['question'])&&!isset($snap['rich_text']['decision']),'submission snapshot contains only submitted-stage formatting');
 $view=$app->view($student,$a['id']);richCheck(obj($view['application']['draft'])['rich_text']===$draft['rich_text'],'student readonly view preserves all saved formatting');
 richBlocked(fn()=>$app->save($student,$a['id'],['revision'=>(int)$a['revision'],'draft'=>$draft]),409,'submitted rich document stays immutable');
+$admin=new Admin($app);$researcher=$db->one("SELECT * FROM users WHERE id='test-researcher'");
+$note='Yalnız araştırmacı için';$noteDoc=['ops'=>[['insert'=>$note,'attributes'=>['bold'=>true]],['insert'=>"\n"]]];
+$case=['id'=>'test-case-2','status'=>'active','title'=>'Biçimli vaka','body'=>$text,'instructions'=>$text,'notes'=>$note,
+    'rich_text'=>['body'=>$doc,'instructions'=>$doc,'notes'=>$noteDoc],
+    'materials'=>['video_desc'=>$text,'rich_text'=>['video_desc'=>$doc]],
+    'quiz'=>[['id'=>'q1','question'=>$text,'explanation'=>$text,'options'=>['A','B'],'rich_text'=>['question'=>$doc,'explanation'=>$doc]]]];
+$admin->mutate($researcher,'case',$case);
+$saved=array_column($admin->dashboard($researcher)['cases'],null,'id')[$case['id']];
+richCheck(obj($saved['rich_text'])===$case['rich_text'],'admin can reopen the formatted case and private notes');
+$attempt=$app->start($student,$case['id']);
+$version=$app->view($student,$attempt['id'])['version'];
+richCheck($version['rich_text']===['body'=>$doc,'instructions'=>$doc]&&!str_contains(js($version),$note),'student sees case formatting without the private note');
+richCheck(obj($version['materials'])===$case['materials']&&obj($version['quiz'])===$case['quiz'],'video description, quiz question and explanation retain formatting');
+$preview=new Preview($app);$token=$preview->create($researcher,$case['id']);
+$previewUser=$preview->user($researcher,$token['token'],'view',$token['app_id']);
+$copy=$app->view($previewUser,$token['app_id'])['version'];
+richCheck($copy['rich_text']===$version['rich_text']&&!str_contains(js($copy),$note),'student preview includes only public case formatting');
+$invalid=$case;$invalid['quiz'][0]['question']='Farklı metin';
+richBlocked(fn()=>$admin->mutate($researcher,'case',$invalid),422,'mismatched quiz formatting cannot create a case version');
+$case['body']='Yeni düz metin';unset($case['rich_text']);
+$admin->mutate($researcher,'case',$case);
+richCheck($app->view($student,$attempt['id'])['version']['rich_text']===$version['rich_text'],'existing attempt retains original case formatting after a new version');
 echo 'TOTAL RICH TEXT '.$count.' checks passed; isolated SQLite, no AI calls.'.PHP_EOL;

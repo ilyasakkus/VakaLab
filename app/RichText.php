@@ -5,9 +5,9 @@ final class RichText {
     public const FIELDS=['problem','decision','reason','final_decision','final_reason','reflection','question'];
     public const FORMATS=['bold','italic','underline','strike','header','size','font','color','background','list','indent','align','blockquote','link'];
 
-    public static function normalize(array $rich,array $text): array {
-        demand(!array_diff(array_keys($rich),self::FIELDS),'Biçimlendirme alanı geçersiz');$out=[];
-        foreach(self::FIELDS as $field){
+    public static function normalize(array $rich,array $text,array $fields=self::FIELDS): array {
+        demand(!array_diff(array_keys($rich),$fields),'Biçimlendirme alanı geçersiz');$out=[];
+        foreach($fields as $field){
             if(!array_key_exists($field,$rich))continue;$doc=$rich[$field];
             demand(is_array($doc)&&array_keys($doc)===['ops']&&is_array($doc['ops'])&&array_is_list($doc['ops'])&&count($doc['ops'])>0&&count($doc['ops'])<=2000,'Editör içeriği geçersiz veya çok uzun');
             $ops=[];$plain='';
@@ -37,6 +37,10 @@ final class RichText {
             $out[$field]=['ops'=>$ops];
         }
         demand(strlen(js($out))<=500000,'Biçimlendirme içeriği çok uzun');return $out;
+    }
+
+    public static function studentCaseFields(array $version): array {
+        return array_intersect_key(obj($version['rich_text']??'{}'),array_flip(['body','instructions']));
     }
 
     public static function lock(array $before,array $after,array $fields,string $message): void {

@@ -52,6 +52,7 @@ final class Migration {
         self::forums($db);
         self::research($db);
         self::materials($db);
+        self::caseFormatting($db);
     }
 
     // Additive and retryable: safe on existing installs and concurrent first requests.
@@ -94,6 +95,22 @@ final class Migration {
             }
             $tail=$db->sqlite()?' ON CONFLICT(version) DO NOTHING':' ON DUPLICATE KEY UPDATE version=version';
             $db->q('INSERT INTO schema_migrations (version,applied_at) VALUES (6,?)'.$tail,[now()]);
+        };
+        if($db->sqlite())$db->tx($apply);else $apply();
+    }
+
+    public static function caseFormatting(Db $db): void {
+        if($db->one('SELECT version FROM schema_migrations WHERE version=7'))return;
+        $apply=function()use($db){
+            if($db->one('SELECT version FROM schema_migrations WHERE version=7'))return;
+            try{
+                $db->pdo->exec(file_get_contents(__DIR__.'/../migrations/007.sql'));
+            }catch(PDOException $error){
+                // MySQL commits DDL before recording the migration. Another request may have added the column.
+                if($db->sqlite()||$error->getCode()!=='42S21')throw $error;
+            }
+            $tail=$db->sqlite()?' ON CONFLICT(version) DO NOTHING':' ON DUPLICATE KEY UPDATE version=version';
+            $db->q('INSERT INTO schema_migrations (version,applied_at) VALUES (7,?)'.$tail,[now()]);
         };
         if($db->sqlite())$db->tx($apply);else $apply();
     }

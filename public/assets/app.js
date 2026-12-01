@@ -122,6 +122,13 @@ function safeExternalUrl(raw){
     return 'https://'+s;
 }
 
+function caseText(content,key){
+    const text=content[key]??'';
+    const delta=content.rich_text?.[key];
+    const html=delta&&window.VakaEditor?.render(delta,text);
+    return html?`<div class="case-rich-text">${html}</div>`:`<span class="case-plain-text">${esc(text)}</span>`;
+}
+
 function renderMaterialsSection(){
     const mats=(typeof work.version.materials==='string'?processObject(work.version.materials):work.version.materials)||{};
     const videoUrl=(mats.video_url||'').trim();
@@ -148,7 +155,7 @@ function renderMaterialsSection(){
 
     return `<span class="eyebrow">Ön hazırlık · Ders kaynakları</span>
         <h2>${esc(videoTitle)}</h2>
-        ${videoDesc?`<div class="prose" style="margin-bottom:16px;">${esc(videoDesc)}</div>`:''}
+        ${videoDesc?`<div class="prose" style="margin-bottom:16px;">${caseText(mats,'video_desc')}</div>`:''}
         ${embedHtml?embedHtml:'<div class="empty">Bu vaka için video bağlantısı eklenmemiştir.</div>'}
         
         <div class="materials-links-section" style="margin-top:28px;">
@@ -187,7 +194,8 @@ function renderQuizSection(){
                     const opts=Array.isArray(q.options)?q.options:[];
                     return `
                         <div class="card quiz-card" data-quiz-item="${esc(q.id||idx)}" style="margin-bottom:16px;">
-                            <h3 style="margin-top:0;"><strong>Soru ${idx+1}:</strong> ${esc(q.question)}</h3>
+                            <h3 style="margin-top:0;">Soru ${idx+1}</h3>
+                            ${caseText(q,'question')}
                             <div class="quiz-options-group" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
                                 ${opts.map((opt)=>`
                                     <label class="quiz-option-label ${currentAnswer===opt?'is-selected':''}">
@@ -196,7 +204,7 @@ function renderQuizSection(){
                                     </label>
                                 `).join('')}
                             </div>
-                            ${q.explanation&&currentAnswer?`<div class="quiz-explanation muted" style="margin-top:10px;padding:8px 12px;background:var(--subtle-bg,#f8f9fa);border-radius:4px;"><small><b>Açıklama:</b> ${esc(q.explanation)}</small></div>`:''}
+                            ${q.explanation?.trim()&&currentAnswer?`<div class="quiz-explanation muted" style="margin-top:10px;padding:8px 12px;background:var(--subtle-bg,#f8f9fa);border-radius:4px;"><b>Açıklama:</b> ${caseText(q,'explanation')}</div>`:''}
                         </div>
                     `;
                 }).join('')}
@@ -225,7 +233,7 @@ function renderWork(){destroyForums();if(typeof VakaEditor!=='undefined')VakaEdi
     }
     else if(section==='materials')html=renderMaterialsSection();
     else if(section==='quiz')html=renderQuizSection();
-    else if(section==='case')html=`<span class="eyebrow">Vaka metni · sürüm ${work.version.version}</span><h2>Durumu inceleyin</h2><div class="prose" data-source="case">${esc(work.version.body)}</div><p class="prose">${esc(work.version.instructions)}</p>`;
+    else if(section==='case')html=`<span class="eyebrow">Vaka metni · sürüm ${work.version.version}</span><h2>Durumu inceleyin</h2><div class="prose" data-source="case">${caseText(work.version,'body')}</div><div class="prose">${caseText(work.version,'instructions')}</div>`;
     else if(section==='profile')html=`<span class="eyebrow">Başlangıç profili</span><h2>Bu vakaya ilişkin görüşünüz</h2><p class="muted">Her alan başlangıçta boştur. Profiliniz (Önce) tartışmasını tamamladığınızda kesinleşir.</p><div class="grid">${[['knowledge','Ön bilgi: Bu konu hakkında ne kadar bilginiz var?'],['confidence','Başlangıç güveni: Uygun karar verebileceğinize ne kadar güveniyorsunuz?'],['difficulty','Algılanan zorluk'],['severity','Yanlış kararın sonucunun ciddiyeti']].map(([k,l])=>`<div>${numberField(k,l,d[k],initialLock)}</div>`).join('')}</div>`;
     else if(section==='initial')html=`<section id="case-forum"></section><button class="spaced" id="initial" ${initialLock?'disabled':''}>Tartışmayı tamamla ve AI sohbetini aç</button>`;
     else if(section==='ai')html=`<div class="toolbar"><div><span class="eyebrow">Vaka ile bağımsız sohbet</span><h2>AI ile etkileşim</h2></div><span class="pill" id="ai-status">${busy?'Yanıt hazırlanıyor…':'Sohbet hazır'}</span></div><p class="muted">Gerçek kişilere ait tanımlayıcı bilgi paylaşmayın. Yalnız vaka ve bu sohbette gönderdiğiniz mesajlar AI'a iletilir.</p><div class="chat-frame"><div class="chat" id="chat" role="log" aria-label="AI sohbet mesajları" aria-relevant="additions text">${VakaChat.messages(work,busy)}</div><button type="button" class="secondary chat-latest" id="chat-latest" hidden>Son mesaja git <span aria-hidden="true">↓</span></button></div>${field('question','Mesaj taslağı',d.question,'textarea',locked())}<div class="row spaced"><button id="send" ${locked()||busy?'disabled':''}>Mesajı gönder</button><small>Akış ölçümü yok; yanıt tamamlandığında gösterilir. Yanıt sürerken diğer bölümlerde yazabilirsiniz.</small></div>`;
@@ -235,6 +243,7 @@ function renderWork(){destroyForums();if(typeof VakaEditor!=='undefined')VakaEdi
     if(section==='ai'&&!sectionLocked(section))html+=`<div id="chat-failures">${VakaChat.failures(work.requests,locked()||busy)}</div>`;
     $('#section-body').innerHTML=html;bindFields(['knowledge','confidence','difficulty','severity','problem','decision','reason','question','final_decision','final_reason','final_confidence','final_difficulty','final_severity','reflection']);
     mountStudentEditors();
+    window.VakaEditor?.decorate($('#section-body'));
     if(section==='materials'){
         const v5=$('#study-html5-video');
         if(v5){
@@ -373,7 +382,7 @@ document.addEventListener('visibilitychange',()=>{event('visibility');recordPres
 window.addEventListener('focus',()=>{event('focus');recordPresence();});window.addEventListener('blur',()=>{event('focus');recordPresence();});window.addEventListener('offline',()=>{event('offline');status('Bağlantı yok, sunucuya gönderilemedi',true);updateSubmitGate();});window.addEventListener('online',()=>{event('online');flushEvents();updateSubmitGate();if(dirty)save().catch(e=>notify(e.message));});
 window.addEventListener('beforeunload',e=>{if(dirty||forumDraftPending()){localSave();e.preventDefault();e.returnValue='';}});
 document.addEventListener('paste',e=>{const editor=e.target.closest?.('[data-editor-field]');if(editor||e.target.matches('textarea,input'))event('paste',{field:editor?.dataset.editorField||e.target.id});});
-document.addEventListener('copy',()=>{if(!work)return;const el=document.activeElement;let source=section,quote='',start=null,end=null;if(el?.matches('textarea,input')){start=el.selectionStart;end=el.selectionEnd;quote=el.value.slice(start,end);source=el.id;}else if(typeof VakaEditor!=='undefined'&&el?.closest('[data-editor-field]')){source=el.closest('[data-editor-field]').dataset.editorField;const input=document.getElementById(source),range=VakaEditor.get(input)?.getSelection();if(range){start=range.index;end=Math.min(input.value.length,start+range.length);quote=input.value.slice(start,end);}else quote=window.getSelection()?.toString()||'';}else{const s=window.getSelection();quote=s?.toString()||'';const node=s?.anchorNode?.parentElement?.closest('[data-source]');source=node?.dataset.source||section;if(s?.rangeCount){const range=s.getRangeAt(0);if(node&&node.contains(range.startContainer)&&node.contains(range.endContainer)){const pre=range.cloneRange();pre.selectNodeContents(node);pre.setEnd(range.startContainer,range.startOffset);start=pre.toString().length;end=start+quote.length;}}}event('copy',{source,version:work.version.id,revision:work.application.revision,start,end,length:quote.length,quote:quote.slice(0,6000)});});
+document.addEventListener('copy',()=>{if(!work)return;const el=document.activeElement;let source=section,quote='',start=null,end=null;if(el?.matches('textarea,input')){start=el.selectionStart;end=el.selectionEnd;quote=el.value.slice(start,end);source=el.id;}else if(typeof VakaEditor!=='undefined'&&el?.closest('[data-editor-field]')){source=el.closest('[data-editor-field]').dataset.editorField;const input=document.getElementById(source),range=VakaEditor.get(input)?.getSelection();if(range){start=range.index;end=Math.min(input.value.length,start+range.length);quote=input.value.slice(start,end);}else quote=window.getSelection()?.toString()||'';}else{const s=window.getSelection();quote=s?.toString()||'';const node=s?.anchorNode?.parentElement?.closest('[data-source]');source=node?.dataset.source||section;if(s?.rangeCount){const range=s.getRangeAt(0);if(node&&node.contains(range.startContainer)&&node.contains(range.endContainer)){const pre=range.cloneRange();pre.selectNodeContents(node);pre.setEnd(range.startContainer,range.startOffset);start=pre.toString().length;if(source==='case'&&node.querySelector('.case-rich-text'))quote=range.toString();end=start+quote.length;}}}event('copy',{source,version:work.version.id,revision:work.application.revision,start,end,length:quote.length,quote:quote.slice(0,6000)});});
 let adminTab='overview',currentAnalysisView=null;
 async function processView(id,guard=null,loaded=null){rememberProcessUi();const v=loaded||await api('view',undefined,{app_id:id}),a=v.application,u=dash.users.find(u=>u.id===a.user_id),c=dash.cases.find(c=>c.id===a.case_id);if(guard&&!guard())return;destroyForums();$('#root').innerHTML=`<div class="toolbar"><div><div class="eyebrow">Öğrenci-vaka dosyası · ${esc(a.id)}</div><h1>${esc(u.login)} · ${esc(c.title)}</h1><span class="pill">${esc(stateName(a.state))}</span></div><div class="row"><button class="secondary" id="process-refresh">Verileri yenile</button><button class="secondary" id="process-study">Hafta / grup ve ICAP</button><button class="secondary" id="process-research-export">Bu denemenin araştırma JSON'u</button><button class="secondary" id="admin-back">← Genel durum</button></div></div><div class="card"><h2>Özet ve veri bütünlüğü</h2><p>Deneme ${a.attempt_no} · Vaka sürümü ${v.version.version} · ${typeof VakaResearchForum!=='undefined'&&VakaResearchForum.isForum(v)?'Önce aşaması tamamlanma':'Başlangıç'} ${displayTime(a.initial_at)} · Teslim ${displayTime(a.submitted_at)}</p><div class="row">${v.attempts.map(t=>`<button class="secondary" data-attempt="${t.id}" ${t.id===a.id?'disabled':''}>Deneme ${t.attempt_no} · ${esc(stateName(t.state))}</button>`).join('')}<button id="new-attempt" ${a.state!=='submitted'||v.attempts[0].id!==a.id?'disabled':''}>Yeni deneme aç</button><button class="secondary" id="exclude">${Number(a.excluded)?'Analize dahil et':'Analiz dışı işaretle'}</button><button class="secondary" id="process-json">Ham JSON indir</button><button class="secondary" id="process-disco">Disco: geçişler ve süreler</button><button class="secondary" id="process-disco-events">Disco: ayrıntılı olaylar ve AI</button></div></div>${v.research?.settings?`<p class="study-context">Araştırma bağlamı · Hafta: ${esc(v.research.settings.week_id||'Tanımlanmadı')} · Grup: ${esc(v.research.group?.name||'Tanımlanmadı')} · Protokol: ${esc(v.research.settings.protocol_version||'Tanımlanmadı')} · Ayar sürümü ${v.research.settings.revision}</p>`:''}${processDataHtml(v)}<details class="card research-forums" id="research-forums"><summary>Tüm sınıfın tartışması (Önce / Sonra)</summary><p class="muted">Bu vakadaki bütün öğrencilerin ortak tartışmaları bağlam için gösterilir. Seçilen öğrencinin mesajları vurgulanır.</p><section id="research-forum-before"></section><section id="research-forum-after"></section></details><div class="card"><div class="toolbar"><h2>Değerlendirme ve rapor</h2></div>${renderAnalysisRuns(v)}</div>`;
     const forumPanel=$('#research-forums');if(forumPanel&&typeof VakaForum!=='undefined')forumPanel.ontoggle=()=>{if(forumPanel.open&&!forumPanel.dataset.loaded){forumPanel.dataset.loaded='1';for(const phase of ['before','after'])forumViews.push(VakaForum.mount($('#research-forum-'+phase),{api,appId:id,phase,userId:me.id,highlightUser:a.user_id}));}};

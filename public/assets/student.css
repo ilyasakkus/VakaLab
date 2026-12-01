@@ -64,36 +64,38 @@ body[data-ui-role="student"] .student-work-heading > .toolbar > .row { gap: 8px 
 body[data-ui-role="student"] .student-step-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; width: 100%; }
 body[data-ui-role="student"] .student-step-actions button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 13px; min-height: 40px; }
 body[data-ui-role="student"] .student-step-position { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
-body[data-ui-role="student"] .student-rich-editor { margin-top: 10px; border: 1px solid #b5c8bf; border-radius: 12px; background: white; box-shadow: 0 2px 8px #183b4009; }
-body[data-ui-role="student"] .student-rich-editor:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px #24685214; }
-body[data-ui-role="student"] .rich-text-source { display: none !important; }
-body[data-ui-role="student"] .student-rich-editor .ql-toolbar.ql-snow { border: 0; border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; background: #f5f8f5; padding: 10px 12px; font-family: inherit; }
-body[data-ui-role="student"] .student-rich-editor .ql-toolbar .ql-formats { margin: 2px 12px 2px 0; vertical-align: middle; }
-body[data-ui-role="student"] .student-rich-editor .ql-toolbar button { width: 32px; height: 32px; min-height: 32px; padding: 6px; border-radius: 5px; }
-body[data-ui-role="student"] .student-rich-editor .ql-toolbar button:hover, body[data-ui-role="student"] .student-rich-editor .ql-toolbar button.ql-active { background: #e1ece3; }
-body[data-ui-role="student"] .student-rich-editor .ql-toolbar .ql-stroke { stroke: #385a45; }
-body[data-ui-role="student"] .student-rich-editor .ql-toolbar .ql-fill { fill: #385a45; }
-body[data-ui-role="student"] .student-rich-editor .ql-picker { height: 32px; color: #385a45; }
-body[data-ui-role="student"] .student-rich-editor .ql-picker-label { display: inline-flex; align-items: center; padding: 4px 22px 4px 7px; line-height: 24px; border-radius: 5px; }
-body[data-ui-role="student"] .student-rich-editor .ql-picker-options { padding: 8px; border-radius: 7px; box-shadow: 0 4px 20px #183b4024; z-index: 6; }
-body[data-ui-role="student"] .student-rich-editor .ql-picker.ql-header { width: 132px; }
-body[data-ui-role="student"] .student-rich-editor .ql-picker.ql-font { width: 118px; }
-body[data-ui-role="student"] .student-rich-editor .ql-picker.ql-size { width: 104px; }
-body[data-ui-role="student"] .student-rich-editor .ql-picker.ql-font .ql-picker-label::before, body[data-ui-role="student"] .student-rich-editor .ql-picker.ql-font .ql-picker-item::before, body[data-ui-role="student"] .student-rich-editor .ql-picker.ql-header .ql-picker-label::before, body[data-ui-role="student"] .student-rich-editor .ql-picker.ql-header .ql-picker-item::before, body[data-ui-role="student"] .student-rich-editor .ql-picker.ql-size .ql-picker-label::before, body[data-ui-role="student"] .student-rich-editor .ql-picker.ql-size .ql-picker-item::before { content: attr(data-label); }
-body[data-ui-role="student"] .student-rich-editor .ql-container.ql-snow { border: 0; font-family: inherit; font-size: 17px; }
-body[data-ui-role="student"] .student-rich-editor .ql-editor { min-height: 230px; padding: 22px; line-height: 1.85; overflow-wrap: anywhere; }
-body[data-ui-role="student"] .student-rich-editor[data-editor-for="question"] .ql-editor { min-height: 145px; }
-body[data-ui-role="student"] .student-rich-editor .ql-editor p { margin: 0; line-height: inherit; }
-body[data-ui-role="student"] .student-rich-editor .ql-editor h1, body[data-ui-role="student"] .student-rich-editor .ql-editor h2, body[data-ui-role="student"] .student-rich-editor .ql-editor h3 { letter-spacing: normal; }
-body[data-ui-role="student"] .student-rich-editor .ql-editor.ql-blank::before { color: #89998e; font-style: normal; left: 22px; right: 22px; }
-body[data-ui-role="student"] .student-rich-editor .ql-editor[contenteditable="false"] { background: #f8faf7; }
-body[data-ui-role="student"] .rich-editor-footer { padding: 8px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; text-align: right; }
-body[data-ui-role="student"] .student-rich-editor.field-invalid { border: 2px solid #a33737; }
-body[data-ui-role="student"] .student-rich-editor .ql-tooltip { z-index: 7; border-radius: 7px; max-width: calc(100vw - 56px); white-space: normal; }
-body[data-ui-role="student"] .student-rich-editor .ql-tooltip::before { content: "Bağlantı:"; }
-body[data-ui-role="student"] .student-rich-editor .ql-tooltip a.ql-action::after { content: "Düzenle"; }
-body[data-ui-role="student"] .student-rich-editor .ql-tooltip.ql-editing a.ql-action::after { content: "Kaydet"; }
-body[data-ui-role="student"] .student-rich-editor .ql-tooltip a.ql-remove::before { content: "Kaldır"; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor { margin-top: 10px; border: 1px solid #b5c8bf; border-radius: 12px; background: white; box-shadow: 0 2px 8px #183b4009; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px #24685214; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .rich-text-source { display: none !important; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-toolbar.ql-snow { border: 0; border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; background: #f5f8f5; padding: 10px 12px; font-family: inherit; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-toolbar .ql-formats { margin: 2px 12px 2px 0; vertical-align: middle; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-toolbar button { width: 32px; height: 32px; min-height: 32px; padding: 6px; border-radius: 5px; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-toolbar button:hover, :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-toolbar button.ql-active { background: #e1ece3; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-toolbar .ql-stroke { stroke: #385a45; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-toolbar .ql-fill { fill: #385a45; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker { height: 32px; color: #385a45; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker-label { display: inline-flex; align-items: center; padding: 4px 22px 4px 7px; line-height: 24px; border-radius: 5px; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker-options { padding: 8px; border-radius: 7px; box-shadow: 0 4px 20px #183b4024; z-index: 6; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker.ql-header { width: 132px; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker.ql-font { width: 118px; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker.ql-size { width: 104px; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker.ql-font .ql-picker-label::before, :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker.ql-font .ql-picker-item::before, :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker.ql-header .ql-picker-label::before, :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker.ql-header .ql-picker-item::before, :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker.ql-size .ql-picker-label::before, :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-picker.ql-size .ql-picker-item::before { content: attr(data-label); }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-container.ql-snow { border: 0; font-family: inherit; font-size: 17px; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-editor { min-height: 230px; padding: 22px; line-height: 1.85; overflow-wrap: anywhere; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor[data-editor-for="question"] .ql-editor { min-height: 145px; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-editor p { margin: 0; line-height: inherit; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-editor h1, :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-editor h2, :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-editor h3 { letter-spacing: normal; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-editor.ql-blank::before { color: #89998e; font-style: normal; left: 22px; right: 22px; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-editor[contenteditable="false"] { background: #f8faf7; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .rich-editor-footer { padding: 8px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; text-align: right; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor.field-invalid { border: 2px solid #a33737; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-tooltip { z-index: 7; border-radius: 7px; max-width: calc(100vw - 56px); white-space: normal; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-tooltip::before { content: "Bağlantı:"; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-tooltip a.ql-action::after { content: "Düzenle"; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-tooltip.ql-editing a.ql-action::after { content: "Kaydet"; }
+:is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-tooltip a.ql-remove::before { content: "Kaldır"; }
+.case-editor-dialog .student-rich-editor:not([data-editor-for="c-body"]) .ql-editor { min-height: 100px; }
+.case-plain-text { white-space: pre-wrap; }
 .case-forum { margin: 30px 0; padding: 24px 0 0; border-top: 2px solid #d6e3d9; min-width: 0; }
 #section-body > .case-forum:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .forum-questions { margin: 16px 0 24px; padding: 18px 22px; border: 1px solid #d5e3d7; border-radius: 10px; background: #f0f6ee; }
@@ -113,12 +115,12 @@ body[data-ui-role="student"] .student-rich-editor .ql-tooltip a.ql-remove::befor
 .forum-post.is-selected-student { border-color: #6b9a79; background: #edf6ee; }
 .forum-post-heading { font-size: 14px; }.forum-post-heading time { color: var(--muted); font-size: 12px; }
 .forum-parent { color: var(--muted); background: #eef2ec; padding: 8px 12px; border-radius: 5px; font-size: 12px; line-height: 1.6; }
-.forum-post-body { margin: 14px 0; line-height: 1.8; white-space: normal; overflow-wrap: anywhere; }
-.forum-post-body p { margin: 0 0 .8em; white-space: pre-wrap; }.forum-post-body p:last-child { margin-bottom: 0; }
-.forum-post-body .ql-align-center { text-align: center; }.forum-post-body .ql-align-right { text-align: right; }.forum-post-body .ql-align-justify { text-align: justify; }
-.forum-post-body .ql-font-serif { font-family: Georgia, 'Times New Roman', serif; }.forum-post-body .ql-font-monospace { font-family: monospace; }
-.forum-post-body .ql-size-small { font-size: .75em; }.forum-post-body .ql-size-large { font-size: 1.5em; }.forum-post-body .ql-size-huge { font-size: 2em; }
-.forum-post-body [class*="ql-indent-"] { padding-left: 1.5em; }.forum-post-body blockquote { border-left: 3px solid #aac2b1; padding-left: 14px; margin-left: 0; }
+:is(.forum-post-body, .case-rich-text) { margin: 14px 0; line-height: 1.8; white-space: normal; overflow-wrap: anywhere; }
+:is(.forum-post-body, .case-rich-text) p { margin: 0 0 .8em; white-space: pre-wrap; }:is(.forum-post-body, .case-rich-text) p:last-child { margin-bottom: 0; }
+:is(.forum-post-body, .case-rich-text) .ql-align-center { text-align: center; }:is(.forum-post-body, .case-rich-text) .ql-align-right { text-align: right; }:is(.forum-post-body, .case-rich-text) .ql-align-justify { text-align: justify; }
+:is(.forum-post-body, .case-rich-text) .ql-font-serif { font-family: Georgia, 'Times New Roman', serif; }:is(.forum-post-body, .case-rich-text) .ql-font-monospace { font-family: monospace; }
+:is(.forum-post-body, .case-rich-text) .ql-size-small { font-size: .75em; }:is(.forum-post-body, .case-rich-text) .ql-size-large { font-size: 1.5em; }:is(.forum-post-body, .case-rich-text) .ql-size-huge { font-size: 2em; }
+:is(.forum-post-body, .case-rich-text) [class*="ql-indent-"] { padding-left: 1.5em; }:is(.forum-post-body, .case-rich-text) blockquote { border-left: 3px solid #aac2b1; padding-left: 14px; margin-left: 0; }
 .forum-post .forum-reply { padding: 6px 12px; min-height: 34px; font-size: 12px; }
 .forum-composer { margin-top: 24px; }.forum-composer .row { align-items: center; }.forum-draft-status { font-size: 12px; }
 .forum-reply-target { padding: 12px; background: #eaf2e9; border-radius: 7px; font-size: 13px; }
@@ -143,9 +145,9 @@ body[data-ui-role="student"] .student-rich-editor .ql-tooltip a.ql-remove::befor
 @media (max-width: 1100px) { .research-forum-grid { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .case-forum { padding-top: 18px; }.forum-heading h3 { font-size: 19px; }.forum-post { padding: 14px; }.forum-post.is-reply, .forum-post[data-depth] { margin-left: 12px; }.forum-post[data-depth="0"] { margin-left: 0; } }
 @media (max-width: 600px) {
-    body[data-ui-role="student"] .student-rich-editor .ql-toolbar.ql-snow { padding: 7px; }
-    body[data-ui-role="student"] .student-rich-editor .ql-toolbar .ql-formats { margin-right: 6px; }
-    body[data-ui-role="student"] .student-rich-editor .ql-editor { padding: 16px; min-height: 200px; font-size: 16px; }
+    :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-toolbar.ql-snow { padding: 7px; }
+    :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-toolbar .ql-formats { margin-right: 6px; }
+    :is(body[data-ui-role="student"], .case-editor-dialog) .student-rich-editor .ql-editor { padding: 16px; min-height: 200px; font-size: 16px; }
 }
 body[data-ui-role="student"] #save-status { font-size: 12px; line-height: 1.5; }
 body[data-ui-role="student"] .tabs {
