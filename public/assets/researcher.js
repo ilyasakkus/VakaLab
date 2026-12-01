@@ -2,7 +2,7 @@
 const select=(id,label,opts,value='')=>`<label for="${id}">${label}</label><select id="${id}">${opts.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(value)?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
 
 const researcherStateName=a=>a.response_mode==='forum'&&a.state==='initial'?'Önce forumu aşamasında':stateName(a.state);
-const accountStatus=s=>({active:'Etkin',frozen:'Dondurulmuş',archived:'Arşiv'}[s]||s);
+const accountStatus=s=>({active:'Etkin',frozen:'Dondurulmuş',archived:'Arşiv',deleted:'Silinmiş hesap'}[s]||s);
 const caseStatus=s=>({active:'Aktif',draft:'Taslak',closed:'Yeni başlangıçlara kapalı',archived:'Arşiv'}[s]||s);
 const latestDefinitions=()=>dash.definitions.filter(d=>!d.deleted_at&&!Number(d.archived)&&!dash.definitions.some(n=>n.parent_id===d.id));
 const overviewChoice={caseId:'',query:'',status:''};
@@ -37,14 +37,14 @@ function definitionDetails(d){
     if(d.family==='label')return `<p><b>Grup:</b> ${esc(({user:'Öğrenci mesajı',assistant:'AI yanıtı'})[body.target_role]||'Grup seçilmedi · Düzenleyerek seçin')}</p>${body.target_role==='user'?`<p><b>Konu kapsamı:</b> ${esc(({pedagogical:'Pedagojik vaka ve kavramlar',outside:'Pedagoji dışındaki talepler',any:'Her iki kapsam'})[body.topic_scope]||'Kapsam seçilmedi')}</p>`:''}<p class="prose">${esc(body.description||'Açıklama eklenmemiş.')}</p>`;
     return `<p class="prose">${esc(body.text)}</p>${body.dimensions.map(dim=>`<section class="rubric-dimension-summary"><h4>${esc(dim.name||dim.id)} · ${esc(dim.min)}–${esc(dim.max)} puan · Ağırlık ${esc(dim.weight)}</h4>${dim.levels.map(l=>`<p><b>${esc(l.name)} (${esc(l.score)} puan):</b> ${esc(l.description)}</p>`).join('')}</section>`).join('')}`;
 }
-const auditNames={research_group:'Araştırma grubu tanımlandı',research_settings:'Hafta / grup / vaka tasarımı kaydedildi',research_dialogue:'Diyalog birimi tanımlandı',research_annotation:'ICAP kodlama kararı eklendi',research_download:'Araştırma paketi indirildi',forum_post:'Forum mesajı gönderildi',register:'Öğrenci hesabı oluşturuldu',reset_password:'Öğrenci şifresi sıfırlandı',student_preview:'Vaka öğrenci olarak açıldı',new_attempt:'Yeni deneme açıldı',message_labels_ai:'AI mesaj etiketleri hazırlandı',participant:'Kullanıcı kaydedildi',case:'Vaka sürümü kaydedildi',assign:'Atama güncellendi',assign_bulk:'Toplu atama',late_access:'Ek süre güncellendi',collection:'Veri toplama durumu değişti',definition:'Rubrik / etiket kaydedildi',delete_definition:'Rubrik / etiket silindi',labels:'Mesaj etiketleri incelendi',note:'İç not eklendi',exclude:'Analiz kapsamı değişti',resolve_request:'Takılı AI isteği kapatıldı',resolve_analysis:'Takılı analiz adımı kapatıldı',analysis_run:'Analiz başlatıldı',analysis_step:'Analiz adımı çalıştırıldı',decision:'Araştırmacı kararı kaydedildi',report_edit_feedback:'Rapor geri bildirimi düzenlendi',report_create:'Rapor sürümü oluşturuldu',report_approve:'Rapor onaylandı',report_publish:'Rapor yayımlandı',export:'Veri paketi hazırlandı',download:'Dosya indirildi',save:'Çalışma kaydedildi',initial:'Başlangıç kesinleştirildi',submit:'Son teslim yapıldı',onboarding:'Katılım bilgileri güncellendi',close_study:'Eski global kapanış kaydı'};
+const auditNames={workspace_ai_model:'AI modeli değiştirildi',chat_retry_model:'AI isteği farklı modelle yeniden denendi',research_group:'Araştırma grubu tanımlandı',research_settings:'Hafta / grup / vaka tasarımı kaydedildi',research_dialogue:'Diyalog birimi tanımlandı',research_annotation:'ICAP kodlama kararı eklendi',research_download:'Araştırma paketi indirildi',forum_post:'Forum mesajı gönderildi',register:'Öğrenci hesabı oluşturuldu',reset_password:'Öğrenci şifresi sıfırlandı',student_preview:'Vaka öğrenci olarak açıldı',new_attempt:'Yeni deneme açıldı',message_labels_ai:'AI mesaj etiketleri hazırlandı',participant:'Kullanıcı kaydedildi',delete_participant:'Kullanıcı hesabı silindi',case:'Vaka sürümü kaydedildi',assign:'Atama güncellendi',assign_bulk:'Toplu atama',late_access:'Ek süre güncellendi',collection:'Veri toplama durumu değişti',definition:'Rubrik / etiket kaydedildi',delete_definition:'Rubrik / etiket silindi',labels:'Mesaj etiketleri incelendi',note:'İç not eklendi',exclude:'Analiz kapsamı değişti',resolve_request:'Takılı AI isteği kapatıldı',resolve_analysis:'Takılı analiz adımı kapatıldı',analysis_run:'Analiz başlatıldı',analysis_step:'Analiz adımı çalıştırıldı',decision:'Araştırmacı kararı kaydedildi',report_edit_feedback:'Rapor geri bildirimi düzenlendi',report_create:'Rapor sürümü oluşturuldu',report_approve:'Rapor onaylandı',report_publish:'Rapor yayımlandı',export:'Veri paketi hazırlandı',download:'Dosya indirildi',save:'Çalışma kaydedildi',initial:'Başlangıç kesinleştirildi',submit:'Son teslim yapıldı',onboarding:'Katılım bilgileri güncellendi',close_study:'Eski global kapanış kaydı'};
 function auditEntry(row){
     let d={};try{d=typeof row.detail==='string'?JSON.parse(row.detail):row.detail||{};}catch{}
     let title=auditNames[row.action]||'İşlem kaydedildi';
     if(row.action==='collection')title=d.closed?'Vakada veri toplama kapatıldı':'Vakada veri toplama açıldı';
     if(row.action==='late_access')title=d.open?'Öğrenciye ek süre verildi':'Öğrencinin ek süresi kapatıldı';
     if(['assign','assign_bulk'].includes(row.action))title=d.active?'Öğrenci vakaya atandı':'Öğrencinin ataması kaldırıldı';
-    const user=dash.users.find(u=>u.id===(d.user_id||(['participant','onboarding','register','reset_password'].includes(row.action)?row.target:null))),ass=dash.assignments.find(a=>a.id===row.target),app=dash.applications.find(a=>a.id===(d.app_id||row.target));
+    const user=dash.users.find(u=>u.id===(d.user_id||(['participant','delete_participant','onboarding','register','reset_password'].includes(row.action)?row.target:null))),ass=dash.assignments.find(a=>a.id===row.target),app=dash.applications.find(a=>a.id===(d.app_id||row.target));
     const c=dash.cases.find(c=>c.id===(d.case_id||ass?.case_id||app?.case_id||(['case','collection'].includes(row.action)?row.target:null)));
     const def=dash.definitions.find(x=>x.id===row.target),actor=dash.users.find(u=>u.id===row.actor);
     const details=[];
@@ -53,6 +53,7 @@ function auditEntry(row){
     if(d.step)details.push('Analiz adımı: '+d.step);
     if(row.action==='initial'&&app?.response_mode==='forum')title='AI öncesi tartışma tamamlandı';
     if(row.action==='forum_post')details.push('Tartışma: '+(d.phase==='before'?'Önce':'Sonra')+(d.parent_id?' · Bir mesaja yanıt':''));
+    if(d.model)details.push('Model: '+d.model);
     if(d.format)details.push('Dosya: '+({xlsx:'Excel',docx:'Word',pdf:'PDF',csv:'CSV',json:'JSON',disco:'Disco CSV'}[d.format]||d.format));
     if(d.status)details.push('Hesap durumu: '+accountStatus(d.status));
     return {title,details,actor:actor?.login||'Geçmiş kullanıcı'};
@@ -68,29 +69,62 @@ function saveJsonFile(filename,data){const url=URL.createObjectURL(new Blob([JSO
 async function adminHome(){
     destroyForums();
     dash=await api('dashboard');
-    $('#root').innerHTML=`<div class="eyebrow">Araştırmacı paneli · ${esc(me.login)}</div><h1>Çalışma alanım</h1><p class="intro">Vakalarınızı, katılımcılarınızı ve değerlendirmelerinizi yönetin.</p>${me.ai_status?`<p class="muted" id="ai-config-status">AI sağlayıcısı: <strong>${esc(me.ai_status.label)}</strong>${me.ai_status.model?` · Model: ${esc(me.ai_status.model)}`:''}${!me.mock&&!me.ai_status.ready?' · API anahtarı, model ve HTTPS adresi ayarlarını kontrol edin.':''}</p>`:''}<nav class="tabs">${[['overview','Genel durum'],['participants','Kullanıcılar'],['cases','Vakalar ve atamalar'],['definitions','Rubrikler ve etiketler'],['research','Araştırma / Analiz'],['exports','Veri indirme'],['system','İşlem geçmişi']].map(([k,l])=>`<button data-admin-tab="${k}" class="${adminTab===k?'active':''}">${l}</button>`).join('')}</nav><div id="admin-body" class="spaced"></div>`;
+    if(dash.ai_settings)me.ai_status=dash.ai_settings;
+    $('#root').innerHTML=`<div class="eyebrow">Araştırmacı paneli · ${esc(me.login)}</div><h1>Çalışma alanım</h1><p class="intro">Vakalarınızı, katılımcılarınızı ve değerlendirmelerinizi yönetin.</p>${me.ai_status?`<p class="muted" id="ai-config-status">AI sağlayıcısı: <strong>${esc(me.ai_status.label)}</strong>${me.ai_status.model?` · Model: ${esc(me.ai_status.model)}`:''}${!me.mock&&!me.ai_status.ready?' · API anahtarı, model ve HTTPS adresi ayarlarını kontrol edin.':''}</p>`:''}<nav class="tabs">${[['overview','Genel durum'],['participants','Kullanıcılar'],['cases','Vakalar ve atamalar'],['definitions','Rubrikler ve etiketler'],['research','Araştırma / Analiz'],['exports','Veri indirme'],['ai-settings','AI ayarları'],['system','İşlem geçmişi']].map(([k,l])=>`<button data-admin-tab="${k}" class="${adminTab===k?'active':''}">${l}</button>`).join('')}</nav><div id="admin-body" class="spaced"></div>`;
     document.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>{adminTab=b.dataset.adminTab;adminHome().catch(e=>notify(e.message));});renderAdmin();
+}
+function aiSettingsPanel(){
+    const settings=dash.ai_settings;
+    const labels={'gpt-6-luna':'GPT-6 Luna','gpt-6.2-sol':'GPT-6.2 Sol','gpt-6.2-astra':'GPT-6.2 Astra'};
+    const models=settings.choices.map(id=>[id,labels[id.replace(/^openai\//,'')]||id]);
+    return `<form class="card" id="ai-settings-form"><h2>AI modeli</h2>
+        <p>Bu çalışma alanındaki öğrenci sohbetleri, önizleme ve AI değerlendirmeleri seçtiğiniz modeli kullanır.</p>
+        ${select('ai-model','Model',[...models,['','Başka model…']],settings.selected_model)}
+        <div id="ai-custom-field" hidden><label for="ai-custom-model">API model kimliği</label><input id="ai-custom-model" maxlength="100" autocomplete="off"></div>
+        <p>API uç noktası <code>${esc(settings.endpoint)}</code></p>
+        ${me.mock?'<p class="muted">Sentetik test modu açık. Kaydettiğiniz model gerçek sağlayıcı etkinleştirildiğinde kullanılır.</p>':!settings.ready?'<p class="warning">Gerçek istekler için sunucudaki API anahtarını ve HTTPS uç noktasını kontrol edin.</p>':''}
+        <button type="submit">Modeli kaydet</button><p role="status" id="ai-settings-status"></p></form>`;
+}
+function bindAiSettings(){
+    const form=$('#ai-settings-form'),choice=$('#ai-model'),custom=$('#ai-custom-model'),status=$('#ai-settings-status');
+    choice.onchange=()=>{
+        $('#ai-custom-field').hidden=!!choice.value;custom.required=!choice.value;
+        if(!choice.value)custom.focus();status.textContent='';
+    };
+    form.onsubmit=async event=>{
+        event.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;
+        try{
+            await api('admin',{action:'workspace_ai_model',model:choice.value||custom.value.trim()});
+            await adminHome();if(adminTab==='ai-settings')$('#ai-settings-status').textContent='Model kaydedildi.';
+        }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+    };
 }
 function renderAdmin(){
     const students=dash.users.filter(u=>u.role==='student'),defs=latestDefinitions();let html='';
     if(adminTab==='overview')html=overviewPanel();
     if(adminTab==='participants'){
-        const accounts=dash.users.filter(u=>u.owner_id===me.id);
-        html=`<div class="toolbar"><h2>Kullanıcılar</h2><button id="add-participant">+ Kullanıcı ekle</button></div><p class="muted">Öğrenciler bu çalışma alanına eklenir. Yeni araştırmacı kendi boş çalışma alanıyla başlar.</p><div class="card table-wrap"><table><thead><tr><th>Hesap</th><th>Ad soyad</th><th>Tür</th><th>Durum</th><th></th></tr></thead><tbody>${accounts.map(u=>`<tr><td>${esc(u.login)}</td><td>${esc(u.name)}</td><td>${u.role==='researcher'?'Araştırmacı':'Öğrenci'}</td><td>${accountStatus(u.status)}</td><td><div class="row"><button class="secondary" data-edit-user="${u.id}">Düzenle</button>${u.role==='student'?`<button class="secondary" data-reset-password="${u.id}">Şifre sıfırla</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="5">Henüz kullanıcı yok.</td></tr>'}</tbody></table></div>`;
+        const accounts=dash.users.filter(u=>u.owner_id===me.id&&u.status!=='deleted');
+        html=`<div class="toolbar"><h2>Kullanıcılar</h2><button id="add-participant">+ Kullanıcı ekle</button></div><p class="muted">Öğrenciler bu çalışma alanına eklenir. Yeni araştırmacı kendi boş çalışma alanıyla başlar.</p><div class="card table-wrap"><table><thead><tr><th>Hesap</th><th>Ad soyad</th><th>Tür</th><th>Durum</th><th></th></tr></thead><tbody>${accounts.map(u=>`<tr><td>${esc(u.login)}</td><td>${esc(u.name)}</td><td>${u.role==='researcher'?'Araştırmacı':'Öğrenci'}</td><td>${accountStatus(u.status)}</td><td><div class="row"><button class="secondary" data-edit-user="${u.id}">Düzenle</button>${u.role==='student'?`<button class="secondary" data-reset-password="${u.id}">Şifre sıfırla</button>`:''}${u.id!==me.id?`<button type="button" class="danger" data-delete-user="${esc(u.id)}" aria-label="${esc(u.name||u.login)} hesabını sil">Sil</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="5">Henüz kullanıcı yok.</td></tr>'}</tbody></table></div>`;
     }
     if(adminTab==='cases')html=`<div class="toolbar"><h2>Vakalar ve atamalar</h2><div class="row"><button id="add-case">+ Vaka ekle</button><button class="secondary" id="assignment">Toplu atama / Ek süre</button></div></div><div class="cards">${dash.cases.map(c=>`<div class="card"><span class="pill">${caseStatus(c.status)} · v${c.version}</span><h2>${esc(c.title)}</h2><p>${c.collection_closed_at?'Veri toplama kapalı · '+displayTime(c.collection_closed_at):'Veri toplama açık'}</p><div class="row"><button class="secondary" data-assigned="${c.id}">Atanan öğrencileri göster (${dash.assignments.filter(a=>a.case_id===c.id&&Number(a.active)).length})</button><button class="secondary" data-preview="${c.id}">Öğrenci olarak Gör</button><button class="secondary" data-edit-case="${c.id}">Düzenle</button><button class="${c.collection_closed_at?'':'danger'}" data-collection="${c.id}">${c.collection_closed_at?'Veri toplamayı aç':'Veri toplamayı kapat'}</button></div></div>`).join('')||'<div class="empty">İlk vakanızı ekleyin.</div>'}</div>`;
     if(adminTab==='definitions')html=`<div class="toolbar"><h2>Rubrikler ve etiketler</h2><div class="row"><button id="add-rubric">+ Rubrik</button><button class="secondary" id="add-label">+ Etiket</button></div></div>${defs.map(d=>`<div class="card"><div class="toolbar"><h3>${esc(d.name)} <span class="pill">${d.family==='rubric'?'Rubrik':'Etiket · '+(({user:'Öğrenci mesajı',assistant:'AI yanıtı'})[JSON.parse(d.body).target_role]||'Grup seçilmedi')} · v${d.version}</span></h3><div class="row"><button class="secondary" data-edit-def="${d.id}">Düzenle</button><button class="danger" data-delete-def="${d.id}">Sil</button></div></div><details><summary>Tanım</summary>${definitionDetails(d)}</details></div>`).join('')||'<div class="empty">Henüz rubrik veya etiket yok.</div>'}`;
     if(adminTab==='exports')html=`<div class="card"><h2>Vaka verilerini indir</h2>${select('export-case','Hangi vaka?',[['','Tüm vakalar'],...dash.cases.map(c=>[c.id,c.title])])}<p class="muted">Seçilen kapsamdaki tüm kayıtlar indirilir; test, deneme ve analiz dışı kayıtlar durum bilgileriyle birlikte korunur. Excel ve JSON metinleri ve kimlikleri içerir.</p><div class="row spaced"><button data-export="xlsx">Excel indir</button><button class="secondary" data-export="json">Tüm verileri JSON indir</button></div><hr><h3>Disco için süreç verisi</h3><p>Her öğrenci-vaka denemesi ayrı süreçtir. Aynı öğrencinin tekrarları farklı Case ID ve Deneme numarası ile ayrılır; Participant aynı kalır. Geçiş ve süre dosyası her kapanan bölüm ziyaretini giriş/çıkış zamanı ve geçen saniyesiyle verir. Son teslimden sonrası sayılmaz. Ayrıntılı dosya mesajları, soru etiketlerini ve AI yanıt beklemelerini ayrıca içerir; öğrenci kimliği kodlanır. Periyodik teknik kayıtlar bu dosyaya girmez; AI süreleri ayrı kaynakla gösterilir.</p><button data-export="disco">Disco: geçişler ve süreler</button><button class="secondary" id="export-disco-events">Disco: ayrıntılı olaylar ve AI</button><details class="spaced"><summary>Disco içe aktarma eşleştirmesi</summary><p>Case ID → Case, Deneme numarası → ek özellik (filtreleme), Activity → Activity, Start Timestamp ve Complete Timestamp → Timestamp, Resource → Resource. Zaman biçimi: yyyy-MM-dd HH:mm:ss.SSS (UTC). Quality ve Time Source gözlemin kaynağını belirtir; etkinlik aralıkları okuma/düşünme süresi değildir.</p></details></div>`;
     if(adminTab==='research')html=VakaStudy.shell();
+    if(adminTab==='ai-settings')html=aiSettingsPanel();
     if(adminTab==='system')html=auditPanel();
     $('#admin-body').innerHTML=html;
     if(adminTab==='overview')bindOverview();
     if(adminTab==='research')VakaStudy.bind();
     handler('#export-disco-events',()=>download({format:'disco',view:'events',case_id:getValue('export-case'),include_test:1,include_practice:1,include_excluded:1}));
+    if(adminTab==='ai-settings')bindAiSettings();
     if(adminTab==='system')bindAudit();
     document.querySelectorAll('[data-assigned]').forEach(b=>b.onclick=()=>assignedStudents(b.dataset.assigned));
     document.querySelectorAll('[data-process]').forEach(b=>b.onclick=()=>processView(b.dataset.process).catch(e=>notify(e.message)));
     handler('#add-participant',()=>participantForm());document.querySelectorAll('[data-edit-user]').forEach(b=>b.onclick=()=>participantForm(dash.users.find(u=>u.id===b.dataset.editUser)));
+    document.querySelectorAll('[data-delete-user]').forEach(button=>button.onclick=async()=>{
+        button.disabled=true;
+        try{await deleteParticipant(button.dataset.deleteUser);}catch(error){notify(error.message);}finally{button.disabled=false;}
+    });
     handler('#add-case',()=>caseForm());document.querySelectorAll('[data-edit-case]').forEach(b=>b.onclick=()=>caseForm(dash.cases.find(c=>c.id===b.dataset.editCase)));
     document.querySelectorAll('[data-preview]').forEach(b=>b.onclick=()=>previewCase(b.dataset.preview));
     document.querySelectorAll('[data-reset-password]').forEach(b=>b.onclick=()=>resetStudentPassword(dash.users.find(u=>u.id===b.dataset.resetPassword)));
@@ -100,6 +134,26 @@ function renderAdmin(){
     document.querySelectorAll('[data-delete-def]').forEach(b=>b.onclick=async()=>{const d=dash.definitions.find(d=>d.id===b.dataset.deleteDef);if(!confirm(`${d.name} silinsin mi? Yeni seçimlerden kaldırılır; önceki analiz, etiket ve rapor kayıtları korunur.`))return;try{await api('admin',{action:'delete_definition',id:d.id});await adminHome();}catch(e){notify(e.message);}});
     document.querySelectorAll('[data-export]').forEach(b=>b.onclick=()=>download({format:b.dataset.export,case_id:getValue('export-case'),all_data:1}));
 }
+async function deleteParticipant(id){
+    const request={action:'delete_participant',id};
+    let review=await api('admin',request);
+    if(review.deleted){await adminHome();return;}
+    const summary=()=>`<p><strong>${esc(review.name)} · ${esc(review.login)}</strong></p>
+        ${review.cases.length?`<p>Bu kullanıcı aşağıdaki vaka çalışmalarına katıldı.</p><ul>${review.cases.map(c=>`<li>${esc(c.title)}</li>`).join('')}</ul>`:'<p>Bu kullanıcının başladığı bir vaka çalışması yok.</p>'}
+        <p>${review.role==='researcher'?'Hesap silindiğinde araştırmacının kendi çalışma alanına yönetici erişimi kapanır.':'Hesap silindiğinde öğrencinin giriş erişimi ve vaka atamaları kapanır.'} Geçmiş vaka çalışmaları ve forum iletileri “Silinmiş kullanıcı” kaydıyla korunur.</p>
+        <p>Bu hesabı silmek istediğinize emin misiniz?</p>`;
+    const dialog=showDialog(`<h2 id="delete-user-title">Kullanıcı hesabını sil</h2><div data-delete-summary>${summary()}</div><button type="button" class="danger spaced" id="commit">Hesabı sil</button>`,async()=>{
+        const result=await api('admin',{...request,confirmation:review.confirmation});
+        if(!result.deleted){
+            review=result;dialog.querySelector('[data-delete-summary]').innerHTML=summary();
+            throw new Error('Kullanıcı veya vaka bilgileri değişti. Güncel bilgileri kontrol edip tekrar onaylayın.');
+        }
+        await adminHome();notify('Kullanıcı hesabı silindi.');
+    });
+    dialog.setAttribute('aria-labelledby','delete-user-title');
+    const cancel=dialog.querySelector('#dialog-close');cancel.textContent='Vazgeç';cancel.focus();
+}
+
 function participantForm(u){
     const m=u?JSON.parse(u.metadata):{};
     showDialog(`<h2>${u?'Kullanıcıyı düzenle':'Kullanıcı ekle'}</h2>${u?`<p>${u.role==='researcher'?'Araştırmacı':'Öğrenci'}</p>`:select('p-role','Hesap türü',[['student','Öğrenci'],['researcher','Araştırmacı']])}${field('p-login','Öğrenci numarası / kullanıcı adı',u?.login)}${field('p-name','Ad soyad',u?.name)}${field('p-password',u?'Yeni parola (boşsa korunur)':'Parola (en az 12 karakter)','','password')}${select('p-status','Hesap durumu',[['active','Etkin'],['frozen','Dondurulmuş'],['archived','Arşiv']],u?.status||'active')}<details class="spaced"><summary>Ek bilgiler (isteğe bağlı)</summary>${field('p-program','Program',m.program)}${field('p-year','Sınıf',m.year)}${field('p-notes','Özel not',m.researcher_notes,'textarea')}</details><button class="spaced" id="commit">Kaydet</button>`,async()=>{await api('admin',{action:'participant',...(u?{id:u.id}:{}),role:u?.role||getValue('p-role'),login:getValue('p-login'),name:getValue('p-name'),password:getValue('p-password'),status:getValue('p-status'),metadata:{program:getValue('p-program'),year:getValue('p-year'),researcher_notes:getValue('p-notes')}});await adminHome();});
@@ -282,7 +336,7 @@ function caseForm(c){
 }
 function assignmentForm(caseId){
     if(!dash.cases.length){notify('Önce bir vaka ekleyin.');return;}
-    const students=dash.users.filter(u=>u.role==='student');
+    const students=dash.users.filter(u=>u.role==='student'&&u.status!=='deleted');
     showDialog(`<h2>Toplu atama ve ek süre</h2>${select('a-case','Vaka',dash.cases.map(c=>[c.id,c.title]),caseId||dash.cases[0].id)}${select('a-active','İşlem',[['1','Seçilenlere ata'],['0','Seçilenlerin atamasını kaldır'],['late-open','Kapalı vakada seçilenlere ek süre ver'],['late-close','Seçilenlerin ek süresini kapat']])}<p class="muted">Ek süre yalnız veri toplaması kapalı vakalarda kullanılır. Teslim edilmiş yanıtlar yeniden açılmaz.</p><label class="inline-check"><input type="checkbox" id="select-all-students">Tümünü seç</label><div class="selection-list">${students.map(u=>`<label class="inline-check"><input type="checkbox" data-assign-student value="${u.id}">${esc(u.login)} · ${esc(u.name)} <small data-assignment-status="${u.id}"></small></label>`).join('')||'<p>Önce öğrenci ekleyin.</p>'}</div><button class="spaced" id="commit">Seçilenlere uygula</button>`,async()=>{const ids=[...document.querySelectorAll('[data-assign-student]:checked')].map(n=>n.value);if(!ids.length)throw new Error('En az bir öğrenci seçin.');const mode=getValue('a-active'),cid=getValue('a-case');await api('admin',{action:mode.startsWith('late')?'late_access':'assign_bulk',case_id:cid,user_ids:ids,active:mode==='1',open:mode==='late-open'});await adminHome();notify(`${ids.length} öğrenci için işlem tamamlandı.`);});
     const status=()=>document.querySelectorAll('[data-assignment-status]').forEach(el=>{const a=dash.assignments.find(a=>a.user_id===el.dataset.assignmentStatus&&a.case_id===getValue('a-case'));el.textContent=a&&Number(a.active)?Number(a.allow_late)?'· Atanmış / Ek süre açık':'· Atanmış':'· Atanmamış';});status();$('#a-case').onchange=status;
     $('#select-all-students').onchange=e=>document.querySelectorAll('[data-assign-student]').forEach(n=>n.checked=e.target.checked);

@@ -132,12 +132,13 @@ OpenAI için Coolify Environment Variables alanına şunları ekleyin; değişik
 AI_PROVIDER=compatible
 AI_ENDPOINT=https://api.openai.com/v1/chat/completions
 OPENAI_API_KEY=OPENAI_ANAHTARINIZ
-OPENAI_MODEL=HESABINIZDA_KULLANDIGINIZ_MODEL
 AI_TIMEOUT=90
 ```
 
-`OPENAI_API_KEY` yerine `AI_KEY`, `OPENAI_MODEL` yerine `AI_MODEL` kullanılabilir. İki isim birlikte tanımlanırsa `AI_KEY` / `AI_MODEL` önceliklidir. Model kimliği seçtiğiniz sağlayıcının kabul ettiği kimlik olmalıdır; uygulama sizin yerinize bir model seçmez. `OPENAI_BASE_URL` kullanırsanız `/v1` içeren taban adresi verin; `/chat/completions` eklenir.
+`OPENAI_API_KEY` yerine `AI_KEY`, `OPENAI_MODEL` yerine `AI_MODEL` kullanılabilir. İki isim birlikte tanımlanırsa `AI_KEY` / `AI_MODEL` önceliklidir. OpenAI için yeni çalışma alanlarında varsayılan model `gpt-6-luna`, OpenRouter için `openai/gpt-6-luna` olur. Önceden tanımladığınız sunucu modeli de seçim listesinde görünür. Diğer uyumlu uç noktalar sunucuda tanımlı modeli kullanır. **Admin → AI ayarları** alanından kaydettiğiniz seçim o çalışma alanının yeni isteklerine uygulanır. `OPENAI_BASE_URL` kullanırsanız `/v1` içeren taban adresi verin; `/chat/completions` eklenir.
 
-Anahtar varsa ve `AI_PROVIDER` verilmemişse gerçek sağlayıcı otomatik seçilir. `AI_PROVIDER=mock` açıkça tanımlıysa bu seçim korunur; gerçek AI için bu değeri `compatible` yapın. Anahtar/model eksikliği veya API hatası sentetik yanıta dönüştürülmez. Admin panelinin başındaki **AI sağlayıcısı / Model** satırı etkin yapılandırmayı anahtarı göstermeden belirtir; bu satır canlı bağlantı testi değildir.
+Anahtar varsa ve `AI_PROVIDER` verilmemişse gerçek sağlayıcı otomatik seçilir. `AI_PROVIDER=mock` açıkça tanımlıysa bu seçim korunur; gerçek AI için bu değeri `compatible` yapın. Eksik anahtar veya API hatası sentetik yanıta dönüştürülmez. Admin panelinin başındaki **AI sağlayıcısı / Model** satırı etkin yapılandırmayı anahtarı göstermeden belirtir; bu satır canlı bağlantı testi değildir.
+
+VakaLab, OpenAI isteklerini `POST https://api.openai.com/v1/chat/completions` adresine gönderir. [GPT-6 Luna model belgesi](https://developers.openai.com/api/docs/models/gpt-6-luna) · [Chat Completions API başvurusu](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
 
 OpenRouter için `AI_ENDPOINT=https://openrouter.ai/api/v1/chat/completions`, `AI_KEY` ve OpenRouter model kimliğini içeren `AI_MODEL` kullanın. `AI_PROVIDER=openai` ve `AI_PROVIDER=openrouter` kısaltmaları da desteklenir. `AI_STRUCTURED_OUTPUTS=true` yalnız seçtiğiniz model/sağlayıcı bu sözleşmeyi destekliyorsa kullanılmalıdır.

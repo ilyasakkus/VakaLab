@@ -44,23 +44,52 @@ final class Admin {
         foreach($db->all('SELECT r.rubric_id,a.case_id FROM analysis_runs r JOIN applications a ON a.id=r.app_id') as $row)if($inCase($row))$defids[]=$row['rubric_id'];
         $defs=array_values(array_filter($db->all('SELECT * FROM definitions ORDER BY created_at,version'),fn($row)=>$row['owner_id']===$u['id']||in_array($row['id'],$defids,true)));
         $targets=array_merge($cids,$aids,array_column($assignments,'id'),array_column($defs,'id'));
-        return ['users'=>$users,'cases'=>$cases,'versions'=>array_values(array_filter($db->all('SELECT id,case_id,version FROM case_versions ORDER BY case_id,version'),$inCase)),
+        return ['ai_settings'=>AiConfig::status($this->app->config),'users'=>$users,'cases'=>$cases,'versions'=>array_values(array_filter($db->all('SELECT id,case_id,version FROM case_versions ORDER BY case_id,version'),$inCase)),
             'assignments'=>$assignments,'applications'=>$apps,
             'analysis_status'=>array_values(array_filter($db->all("SELECT r.app_id,MAX(CASE WHEN s.status='completed' THEN s.step ELSE 0 END) completed_step,MAX(CASE WHEN s.directive IN ('holistic-v1','holistic-v2') THEN 3 ELSE 1 END) review_version FROM analysis_runs r LEFT JOIN analysis_steps s ON s.run_id=r.id GROUP BY r.app_id"),$inApp)),
             'report_status'=>array_values(array_filter($db->all('SELECT app_id,MAX(approved_at) approved_at,MAX(published_at) published_at FROM reports GROUP BY app_id'),$inApp)),
             'technical'=>array_values(array_filter($db->all("SELECT DISTINCT app_id FROM ai_requests WHERE status IN ('failed','partial')"),$inApp)),
             'definitions'=>$defs,'audit'=>array_slice(array_values(array_filter($db->all('SELECT * FROM audit ORDER BY created_at DESC'),fn($row)=>$row['actor']===$u['id']||in_array($row['target'],$targets,true))),0,100)];
     }
+    private function deleteParticipant(array $u,string $id,array $p): array {
+        $db=$this->app->db;
+        $user=Scope::owned($db,$u,'users',$id,true);
+        demand($id!==$u['id'],'Kendi hesabınızı silemezsiniz',403);
+        if($user['status']==='deleted')return ['deleted'=>true];
+
+        $cases=$db->all('SELECT c.id,c.title FROM cases c WHERE c.owner_id=? AND EXISTS
+            (SELECT 1 FROM applications a WHERE a.case_id=c.id AND a.user_id=?) ORDER BY c.title,c.id',[$u['id'],$id]);
+        $summary=['id'=>$id,'name'=>$user['name'],'login'=>$user['login'],'role'=>$user['role'],'cases'=>$cases];
+        $confirmation=hash('sha256',js($summary));
+        if(($p['confirmation']??null)!==$confirmation)return $summary+['confirmation'=>$confirmation];
+
+        $db->q('UPDATE assignments SET active=0,allow_late=0 WHERE user_id=?',[$id]);
+        // Historical reports and forum reply chains still refer to this participant ID.
+        $db->q("UPDATE users SET status='deleted',login=?,name=?,password=?,metadata='{}' WHERE id=?",
+            ['silinmis-'.uid(),'Silinmiş kullanıcı','',$id]);
+        $db->audit($u['id'],'delete_participant',$id,'',['case_ids'=>array_column($cases,'id')]);
+        return ['deleted'=>true];
+    }
+
     public function mutate(array $u,string $op,array $p): array {
         Auth::researcher($u);$db=$this->app->db;$reason=trim($p['reason']??'');if(in_array($op,['new_attempt','labels','note','exclude','resolve_request','resolve_analysis'],true))demand($reason!=='','İşlem gerekçesi gerekli');
         return $db->tx(function()use($db,$u,$op,$p,$reason){$id=$p['id']??uid();
             switch($op){
+            case 'workspace_ai_model':
+                AiConfig::saveModel($db,$u,$this->app->config,$p['model']??null);
+                $db->audit($u['id'],$op,$u['id'],'',['model'=>$p['model']]);
+                return ['model'=>$p['model']];
+            case 'delete_participant':
+                return $this->deleteParticipant($u,$id,$p);
             case 'reset_password':
-                $student=Scope::owned($db,$u,'users',$id);demand($student['role']==='student','Yalnız öğrenci şifresi sıfırlanabilir',403);
+                $student=Scope::owned($db,$u,'users',$id,true);demand($student['role']==='student','Yalnız öğrenci şifresi sıfırlanabilir',403);
+                demand($student['status']!=='deleted','Bu hesap silinmiş',409);
                 demand(is_string($p['password']??null),'Yeni şifre gerekli');Auth::validatePassword($p['password']);
                 $db->q('UPDATE users SET password=? WHERE id=?',[password_hash($p['password'],PASSWORD_DEFAULT),$id]);break;
             case 'new_attempt':
                 $previous=Scope::application($db,$u,$p['app_id']);
+                $student=Scope::owned($db,$u,'users',$previous['user_id'],true);
+                demand($student['status']!=='deleted','Bu hesap silinmiş',409);
                 $assignment=$db->one('SELECT * FROM assignments WHERE user_id=? AND case_id=?'.($db->sqlite()?'':' FOR UPDATE'),[$previous['user_id'],$previous['case_id']]);
                 demand($assignment&&(bool)$assignment['active'],'Önce öğrencinin vaka atamasını etkinleştirin',409);
                 $case=Scope::owned($db,$u,'cases',$previous['case_id']);
@@ -75,7 +104,9 @@ final class Admin {
                 $db->audit($u['id'],$op,$id,$reason,['app_id'=>$id,'previous_app_id'=>$previous['id'],'case_id'=>$previous['case_id'],'user_id'=>$previous['user_id'],'attempt_no'=>$number,'late_access'=>(bool)$case['collection_closed_at']]);
                 return ['id'=>$id,'attempt_no'=>$number];
             case 'participant':
-                $old=$db->one('SELECT * FROM users WHERE id=?',[$id]);if($old)Scope::owned($db,$u,'users',$id);$role=$old['role']??($p['role']??'student');demand(in_array($role,['student','researcher'],true),'Hesap türü geçersiz');
+                $old=$db->one('SELECT * FROM users WHERE id=?'.($db->sqlite()?'':' FOR UPDATE'),[$id]);if($old)Scope::owned($db,$u,'users',$id);
+                demand(($old['status']??null)!=='deleted','Bu hesap silinmiş',409);
+                $role=$old['role']??($p['role']??'student');demand(in_array($role,['student','researcher'],true),'Hesap türü geçersiz');
                 $login=trim($p['login']??'');demand($login!==''&&strlen($login)<=100,'Öğrenci numarası gerekli');$status=$p['status']??'active';demand(in_array($status,['active','frozen','archived'],true),'Hesap durumu geçersiz');
                 $meta=array_replace($old?obj($old['metadata']):[],$p['metadata']??[]);demand(is_array($meta),'Profil bilgisi geçersiz');$pass=$p['password']??'';if(!$old||$pass!=='')Auth::validatePassword($pass);
                 $hash=$pass!==''?password_hash($pass,PASSWORD_DEFAULT):$old['password'];
@@ -94,9 +125,8 @@ final class Admin {
                 if($op==='late_access'&&!empty($p['open']))demand((bool)$case['collection_closed_at'],'Ek süre için önce bu vakada veri toplamayı kapatın');
                 $ids=$op==='assign'?[$p['user_id']]:($p['user_ids']??[]);demand(is_array($ids)&&count($ids)>0&&count($ids)<=1000,'En az bir öğrenci seçin');
                 foreach(array_unique($ids) as $sid){
-                    $student=$db->one("SELECT * FROM users WHERE id=? AND role='student'",[$sid]);demand((bool)$student,'Öğrenci yok');
+                    $student=Scope::owned($db,$u,'users',$sid,true);demand($student['role']==='student'&&$student['status']!=='deleted','Öğrenci yok');
                     $old=$db->one('SELECT * FROM assignments WHERE user_id=? AND case_id=?',[$sid,$p['case_id']]);
-                    demand($student['owner_id']===$u['id'],'Bu katılımcıya erişemezsiniz',403);
                     if($op==='late_access'){
                         demand($old&&(bool)$old['active'],'Önce vakaya atayın');$id=$old['id'];
                         $db->q('UPDATE assignments SET allow_late=? WHERE id=?',[(int)(bool)($p['open']??false),$id]);

@@ -16,6 +16,9 @@ final class App {
     public function start(array $u,string $case): array {
         demand($u['role']==='student','Öğrenci hesabı gerekli',403);
         return self::studentApplication($this->db->tx(function()use($u,$case){
+            // Serialize a new participation with the account deletion confirmation.
+            $account=$this->db->one('SELECT status FROM users WHERE id=?'.($this->db->sqlite()?'':' FOR UPDATE'),[$u['id']]);
+            demand(($account['status']??null)==='active','Hesap erişime kapalı',403);
             // Lock the assignment even before an application exists (MySQL race prevention).
             $s=$this->db->one('SELECT * FROM assignments WHERE user_id=? AND case_id=?'.($this->db->sqlite()?'':' FOR UPDATE'),[$u['id'],$case]);demand($s&&(bool)$s['active'],'Vaka atanmadı',403);
             $c=$this->db->one('SELECT * FROM cases WHERE id=?',[$case]);$existing=$this->db->one('SELECT * FROM applications WHERE user_id=? AND case_id=? ORDER BY attempt_no DESC LIMIT 1',[$u['id'],$case]);
@@ -93,7 +96,11 @@ final class App {
             }
             demand(!Scope::collectionClosed($this->access($u,$id)),'Bu vakada veri toplama kapalı',409);
             demand($a['initial_at']&&$a['state']!=='submitted','AI erişimi kapalı',409);demand(!$a['active_request'],'Bir AI yanıtı zaten sürüyor',409);
-            if($retry){demand($r&&$r['id']===$retry&&$r['status']==='failed','Yalnız başarısız istek açıkça yeniden denenebilir',409);$r['attempt']=uid();$r['status']='running';$r['started_at']=now();$this->db->q("UPDATE ai_requests SET attempt=?,status='running',started_at=?,completed_at=NULL,error=NULL WHERE id=?",[$r['attempt'],$r['started_at'],$r['id']]);$this->db->insert('ai_attempts',['id'=>$r['attempt'],'request_id'=>$r['id'],'status'=>'running','started_at'=>now()]);$this->db->q('UPDATE applications SET active_request=? WHERE id=?',[$r['id'],$id]);return ['request'=>$r];}
+            if($retry){demand($r&&$r['id']===$retry&&$r['status']==='failed','Yalnız başarısız istek açıkça yeniden denenebilir',409);$r['attempt']=uid();$r['status']='running';$r['started_at']=now();
+                $model=$this->config['ai']['model'];
+                if($r['model']!==$model)$this->db->audit($u['id'],'chat_retry_model',$id,'',['request_id'=>$r['id'],'previous_model'=>$r['model'],'model'=>$model]);
+                $r['model']=$model;
+                $this->db->q("UPDATE ai_requests SET attempt=?,status='running',started_at=?,completed_at=NULL,error=NULL,model=? WHERE id=?",[$r['attempt'],$r['started_at'],$model,$r['id']]);$this->db->insert('ai_attempts',['id'=>$r['attempt'],'request_id'=>$r['id'],'status'=>'running','started_at'=>now()]);$this->db->q('UPDATE applications SET active_request=? WHERE id=?',[$r['id'],$id]);return ['request'=>$r];}
             $count=$this->db->one('SELECT COUNT(*) n FROM ai_requests WHERE app_id=? AND started_at>?',[$id,gmdate('Y-m-d\TH:i:s\Z',time()-60)])['n'];demand($count<10,'AI hız sınırı',429);
             $rid=uid();$attempt=uid();$seq=(int)($this->db->one('SELECT MAX(seq) n FROM messages WHERE app_id=?',[$id])['n']??0)+1;
             $this->db->insert('messages',['id'=>uid(),'app_id'=>$id,'seq'=>$seq,'role'=>'user','content'=>$text,'status'=>'completed','request_id'=>$rid,'created_at'=>now()]);

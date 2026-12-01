@@ -66,7 +66,7 @@ final class Auth {
         $u=$this->db->one("SELECT * FROM users WHERE role='student' AND (login=? OR $normalized=?)",[$number,$number]);
         demand((bool)$u&&$u['status']==='active','Bu öğrenci numarasına ait aktif bir hesap bulunamadı',404);
         $hash=password_hash($p['password'],PASSWORD_DEFAULT);
-        $this->db->q('UPDATE users SET password=? WHERE id=?',[$hash,$u['id']]);
+        demand($this->db->q("UPDATE users SET password=? WHERE id=? AND status='active'",[$hash,$u['id']])->rowCount()===1,'Hesap erişime kapalı',409);
         $this->db->audit($u['id'],'reset_password',$u['id'],'',['login'=>$number]);
         $u['password']=$hash;
         $this->signIn($u);

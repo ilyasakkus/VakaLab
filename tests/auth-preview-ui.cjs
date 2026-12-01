@@ -64,7 +64,7 @@ function harness(search=''){
     const preview=harness('?preview=private-token');
     await preview.run("api('save',{app_id:'preview-app',draft:{}})");
     check(new URL(preview.requests[0].url,'https://vakalab.test/').searchParams.get('preview')==='private-token','preview writes always carry the scoped token');
-    preview.run("me={id:'preview-student',role:'student',config:{idle_ms:60000}};work={application:{id:'preview-app',state:'initial'},version:{id:'preview-version'}};flushExitEvents()");
+    preview.run("me={id:'preview-student',role:'student',config:{idle_ms:60000}};work={application:{id:'preview-app',state:'initial'},draft:{},version:{id:'preview-version'}};flushExitEvents()");
     check(preview.requests.at(-1).options.keepalive&&preview.requests.at(-1).url.includes('preview=private-token'),'page exit telemetry stays in preview context');
     preview.run("csrf='valid';fetch=async url=>url.includes('op=token')?{ok:true,json:async()=>({data:{csrf:'valid'}})}:{ok:false,status:403,json:async()=>({error:'Önizleme sona erdi.'})}");await preview.run('init()');
     check(preview.node('#root').innerHTML.includes('Yönetim paneline dön'),'expired preview provides a route back to admin');

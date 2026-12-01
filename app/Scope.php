@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 final class Scope {
-    public static function owned(Db $db,array $u,string $table,string $id): array {
+    public static function owned(Db $db,array $u,string $table,string $id,bool $lock=false): array {
         Auth::researcher($u);demand(in_array($table,['users','cases','definitions'],true),'Geçersiz kapsam');
-        $row=$db->one('SELECT * FROM '.$table.' WHERE id=?',[$id]);
+        $row=$db->one('SELECT * FROM '.$table.' WHERE id=?'.($lock&&!$db->sqlite()?' FOR UPDATE':''),[$id]);
         $allowed=$row&&$row['owner_id']===$u['id'];
         demand($allowed,'Bu kayıt çalışma alanınıza ait değil',403);return $row;
     }
