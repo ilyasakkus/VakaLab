@@ -54,6 +54,7 @@ final class Migration {
         self::materials($db);
         self::caseFormatting($db);
         self::workspaceAiModels($db);
+        self::caseResources($db);
     }
 
     // Additive and retryable: safe on existing installs and concurrent first requests.
@@ -106,6 +107,16 @@ final class Migration {
             $db->pdo->exec(file_get_contents(__DIR__.'/../migrations/008.sql'));
             $tail=$db->sqlite()?' ON CONFLICT(version) DO NOTHING':' ON DUPLICATE KEY UPDATE version=version';
             $db->q('INSERT INTO schema_migrations (version,applied_at) VALUES (8,?)'.$tail,[now()]);
+        };
+        if($db->sqlite())$db->tx($apply);else $apply();
+    }
+
+    public static function caseResources(Db $db): void {
+        if($db->one('SELECT version FROM schema_migrations WHERE version=9'))return;
+        $apply=function()use($db){
+            $db->pdo->exec(file_get_contents(__DIR__.'/../migrations/009.sql'));
+            $tail=$db->sqlite()?' ON CONFLICT(version) DO NOTHING':' ON DUPLICATE KEY UPDATE version=version';
+            $db->q('INSERT INTO schema_migrations (version,applied_at) VALUES (9,?)'.$tail,[now()]);
         };
         if($db->sqlite())$db->tx($apply);else $apply();
     }

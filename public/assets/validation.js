@@ -12,9 +12,9 @@ const requiredFields = {
     final_decision: {section:'final', label:'Nihai karar'},
     final_reason: {section:'final', label:'Nihai kararın gerekçesi'},
     forum_after: {section:'final', label:'Genel Tartışma Forumu (Sonra)', forum:'after'},
-    final_confidence: {section:'final', label:'Nihai güven', score:true},
-    final_difficulty: {section:'final', label:'Nihai algılanan zorluk', score:true},
-    final_severity: {section:'final', label:'Nihai algılanan ciddiyet', score:true},
+    final_confidence: {section:'evaluation', label:'Nihai güven', score:true},
+    final_difficulty: {section:'evaluation', label:'Nihai algılanan zorluk', score:true},
+    final_severity: {section:'evaluation', label:'Nihai algılanan ciddiyet', score:true},
     reflection: {section:'reflection', label:'Yansıtma'}
 };
 let validationScope = null;

@@ -38,7 +38,7 @@ final class EventLabels {
         'quiz_answer'=>['Quiz sorusu yanıtlandı','Quiz','Öğrenci quiz sorusunda seçenek işaretledi veya değiştirdi.'],
         'quiz_submit'=>['Quiz tamamlandı','Quiz','Öğrenci quiz yanıtlarını kaydetti / tamamladı.'],
     ];
-    public const SECTIONS = ['materials'=>'Ders kaynakları','quiz'=>'Quiz','case'=>'Vaka metni','profile'=>'Vaka profili','initial'=>'Başlangıç değerlendirmesi','ai'=>'AI sohbeti','final'=>'Nihai değerlendirme','reflection'=>'Yansıtma','confirm'=>'Son teslim','outside'=>'Vaka sekmesi etkin değil','away'=>'Vaka dışında'];
+    public const SECTIONS = ['materials'=>'Ders kaynakları','quiz'=>'Quiz','case'=>'Vaka metni','profile'=>'Vaka profili','initial'=>'Başlangıç değerlendirmesi','ai'=>'AI sohbeti','final'=>'Nihai değerlendirme','evaluation'=>'Nihai değerlendirme','reflection'=>'Yansıtma','confirm'=>'Son teslim','outside'=>'Vaka sekmesi etkin değil','away'=>'Vaka dışında'];
     public static function sections(bool $forum=false): array {return $forum?array_replace(self::SECTIONS,['initial'=>'Genel Tartışma Forumu (Önce)','final'=>'Genel Tartışma Forumu (Sonra)']):self::SECTIONS;}
     public static function describe(array $event,bool $forum=false): array {
         [$name,$category,$description] = self::TYPES[$event['type']] ?? ['Tanımlanmamış olay','Tanımlanmamış','Özgün olay kodunu inceleyin.'];

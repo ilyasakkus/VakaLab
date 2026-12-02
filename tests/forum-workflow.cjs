@@ -14,7 +14,7 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log(`PASS FORUM WORKFLOW ${
  section='initial';renderWork();`);
  await run('forumViews[0].ready');
  check(!['problem','decision','reason'].some(id=>w.document.querySelector('#'+id))&&w.document.querySelectorAll('.ql-editor').length===1,'before section has one forum composer and no individual answer inputs');
- check(w.document.querySelectorAll('.forum-questions h4').length===3&&w.document.querySelector('[data-section=initial]').textContent.includes('Genel Tartışma Forumu (Önce)'),'three question headings guide discussion inside correctly named step');
+ check(w.document.querySelectorAll('.forum-questions h4').length===3&&w.document.querySelector('[data-section=initial]').getAttribute('aria-label').includes('Genel Tartışma Forumu (Önce)'),'three question headings guide discussion inside correctly named step');
  run("VakaEditor.get(document.querySelector('#forum_body_before')).insertText(0,'Ortak görüş','user')");
  check(run("work.draft.problem==='Problem'&&!('forum_body_before' in work.draft)&&!dirty"),'forum typing never overwrites or autosaves individual answer fields');
  w.document.querySelector('#initial').click();await tick();check(run("!saved.includes('initial')&&!work.application.initial_at"),'unsent before draft blocks irreversible initial confirmation');
@@ -22,6 +22,13 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log(`PASS FORUM WORKFLOW ${
  check(run("saved.includes('initial')&&section==='ai'"),'sharing before post permits normal initial confirmation and private AI step');
  await run("navigateWork('final')");await run('forumViews[0].ready');
  check(w.document.querySelector('#case-forum h3').textContent.endsWith('(Sonra)')&&!w.document.querySelector('#final_decision')&&!w.document.querySelector('#final_reason')&&w.document.querySelectorAll('.forum-questions h4').length===1&&w.document.querySelector('.forum-questions h4').textContent==='Nihai kararınız nedir?','after step has only final question prompt and shared forum composer');
+ check(!w.document.querySelector('#final_confidence')&&w.document.querySelectorAll('[data-section]').length===8,'eight steps with evaluation separate from the final forum');
+ await run("navigateWork('evaluation')");
+ const confidence=w.document.querySelector('#final_confidence');
+ check(confidence.value==='8'&&w.document.querySelector('#final_difficulty')&&w.document.querySelector('#final_severity'),'saved final ratings reopen in the evaluation step');
+ confidence.value='0';confidence.dispatchEvent(new w.Event('input'));w.document.querySelector('#save-evaluation').click();await tick();
+ check(run("work.draft.final_confidence===0 && saved.includes('save')"),'manual evaluation save includes a zero score');
+ await run("navigateWork('final')");await run('forumViews[0].ready');
  check(run("missingFields('submit').includes('forum_after')&&!missingFields('submit').includes('final_decision')"),'final validation requires forum contribution, not removed individual fields');run("VakaEditor.get(document.querySelector('#forum_body_after')).insertText(0,'Nihai paylaşılan görüş','user')");await w.document.querySelector('[data-forum-send]').onclick();run("VakaEditor.get(document.querySelector('#forum_body_after')).insertText(0,'Sonra taslağı','user')");await run("navigateWork('reflection')");await run("navigateWork('confirm')");
  check(run("forumViews.length===0&&forumDraftPending('after')"),'after draft remains detectable from final-submit step after editor teardown');
  w.document.querySelector('#submit').click();await tick();await run('forumViews[0].ready');

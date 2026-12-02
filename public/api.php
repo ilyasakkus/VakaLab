@@ -5,8 +5,19 @@ ApiRuntime::start();
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');header('Referrer-Policy: same-origin');header('X-Robots-Tag: noindex, nofollow');
 try{
     $config=cfg();demand($config['env']!=='production'||$config['https'],'Üretimde HTTPS zorunlu',503);
-    $db=new Db($config);Migration::forums($db);Migration::research($db);Migration::materials($db);Migration::caseFormatting($db);Migration::workspaceAiModels($db);$auth=new Auth($db);$auth->session();$op=$_GET['op']??'me';$p=[];
-    if($_SERVER['REQUEST_METHOD']==='POST'){$auth->csrf();demand((int)($_SERVER['CONTENT_LENGTH']??0)<=1048576,'İstek çok büyük',413);$p=obj(file_get_contents('php://input'));}
+    $db=new Db($config);Migration::forums($db);Migration::research($db);Migration::materials($db);Migration::caseFormatting($db);Migration::workspaceAiModels($db);Migration::caseResources($db);$auth=new Auth($db);$auth->session();$op=$_GET['op']??'me';$p=[];
+    if($_SERVER['REQUEST_METHOD']==='POST'){
+        $auth->csrf();
+        if($op==='admin' && str_starts_with(strtolower($_SERVER['CONTENT_TYPE']??''),'multipart/form-data')){
+            demand((int)($_SERVER['CONTENT_LENGTH']??0)<=32*1024*1024,'Tek kayıtta en fazla 32 MB yükleyebilirsiniz.',413);
+            demand(isset($_POST['payload']) && is_string($_POST['payload']) && strlen($_POST['payload'])<=1048576,'Vaka verisi alınamadı. Sunucunun yükleme sınırını kontrol edin.',413);
+            $p=obj($_POST['payload']);
+            demand(($p['action']??'')==='case','Dosya yalnız vaka düzenlerken yüklenebilir.');
+        }else{
+            demand((int)($_SERVER['CONTENT_LENGTH']??0)<=1048576,'İstek çok büyük',413);
+            $p=obj(file_get_contents('php://input'));
+        }
+    }
     $writes=['login','register','reset_password','logout','preview','start','save','initial','submit','chat','forum_post','events','onboarding','admin','new_run','step','decision','report','message_labels','holistic','research'];
     if(in_array($op,$writes,true))demand($_SERVER['REQUEST_METHOD']==='POST','POST gerekli',405);
     if($op==='token'){$result=['csrf'=>$_SESSION['csrf']];}
@@ -24,6 +35,15 @@ try{
         case 'onboarding':demand($u['role']==='student','Öğrenci gerekli',403);$meta=obj($u['metadata']);foreach(['program','year'] as $k)$meta[$k]=substr((string)($p[$k]??''),0,3000);$db->q("UPDATE users SET metadata=? WHERE id=? AND status='active'",[js($meta),$u['id']]);$db->audit($u['id'],'onboarding',$u['id']);$result=['ok'=>true];break;
         case 'cases':$result=$db->all("SELECT c.id,c.title,c.position,c.practice,c.status,c.collection_closed_at,s.allow_late,a.id app_id,a.attempt_no,a.state,a.last_section FROM cases c JOIN assignments s ON s.case_id=c.id AND s.user_id=? AND s.active=1 LEFT JOIN applications a ON a.case_id=c.id AND a.user_id=s.user_id AND a.attempt_no=(SELECT MAX(ax.attempt_no) FROM applications ax WHERE ax.case_id=c.id AND ax.user_id=s.user_id) WHERE c.stop_access=0 AND (c.status='active' OR (c.status='closed' AND a.id IS NOT NULL)) ORDER BY c.position",[$u['id']]);break;
         case 'start':$result=$app->start($u,$p['case_id']);break;
+        case 'resource':
+            $file=CaseResources::forApplication($app,$u,$id,(string)($_GET['file_id']??''));
+            $inline=in_array($file['mime'],['application/pdf','image/png','image/jpeg','text/plain'],true);
+            header("Content-Security-Policy: default-src 'none'; object-src 'self'; frame-ancestors 'self'; base-uri 'none'");
+            header('X-Frame-Options: SAMEORIGIN');
+            header('Content-Type: '.$file['mime'].($file['mime']==='text/plain'?'; charset=utf-8':''));
+            header("Content-Disposition: ".($inline?'inline':'attachment')."; filename*=UTF-8''".rawurlencode($file['filename']));
+            header('Content-Length: '.strlen($file['content']));
+            echo $file['content'];exit;
         case 'view':$result=$app->view($u,$id);break;
         case 'save':case 'initial':case 'submit':$result=$app->save($u,$id,$p,$op);break;
         case 'forum':$result=(new Forum($app))->listing($u,$id,(string)($_GET['phase']??''),(string)($_GET['after']??''));break;
@@ -33,7 +53,7 @@ try{
         case 'research_data':$result=(new Research($app))->overview($u,$_GET);break;
         case 'research':$result=(new Research($app))->mutate($u,$p);break;
         case 'dashboard':$result=(new Admin($app))->dashboard($u);break;
-        case 'admin':$result=(new Admin($app))->mutate($u,$p['action'],$p);break;
+        case 'admin':$result=(new Admin($app))->mutate($u,$p['action'],$p,$_FILES);break;
         case 'new_run':$result=(new Analysis($app))->newRun($u,$id,$p['rubric_id'],(int)($p['review_version']??1));break;
         case 'step':$result=(new Analysis($app))->step($u,$p['run_id'],(int)$p['step'],!empty($p['repeat']));break;
         case 'decision':$result=(new Analysis($app))->decide($u,$p['step_id'],$p);break;

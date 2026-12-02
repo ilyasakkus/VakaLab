@@ -30,7 +30,7 @@ final class Preview {
 
     public function user(array $researcher,string $token,string $op,string $appId): array {
         Auth::researcher($researcher);
-        demand(in_array($op,['me','view','save','initial','submit','chat','forum','forum_post','events'],true),'Bu işlem öğrenci önizlemesinde kullanılamaz',403);
+        demand(in_array($op,['me','view','resource','save','initial','submit','chat','forum','forum_post','events'],true),'Bu işlem öğrenci önizlemesinde kullanılamaz',403);
         $preview=$_SESSION['previews'][$token]??null;
         demand((bool)$preview,'Önizleme sona erdi. Yönetim panelinden yeniden açın.',403);
         demand($op==='me'||$appId===$preview['app_id'],'Bu çalışma önizlemeye ait değil',403);

@@ -3,7 +3,7 @@
     const esc=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const object=value=>{if(value&&typeof value==='object')return value;try{return JSON.parse(value||'{}');}catch{return {};}};
     const isForum=v=>object(v.application.draft).response_mode==='forum'||(v.snapshots||[]).some(s=>object(s.body).response_mode==='forum');
-    const sections=v=>({case:'Vaka metni',profile:'Vaka profili',initial:isForum(v)?'Genel Tartışma Forumu (Önce)':'Başlangıç değerlendirmesi',ai:'Bireysel AI sohbeti',final:isForum(v)?'Genel Tartışma Forumu (Sonra)':'Nihai değerlendirme',reflection:'Yansıtma',confirm:'Son teslim'});
+    const sections=v=>({materials:'Ders kaynakları',quiz:'Ön hazırlık quizi',case:'Vaka metni',profile:'Vaka profili',initial:isForum(v)?'Genel Tartışma Forumu (Önce)':'Başlangıç değerlendirmesi',ai:'Bireysel AI sohbeti',final:isForum(v)?'Genel Tartışma Forumu (Sonra)':'Nihai değerlendirme',evaluation:'Nihai değerlendirme',reflection:'Yansıtma',confirm:'Son teslim'});
     const time=value=>value?`<time datetime="${esc(value)}">${esc(new Date(value).toLocaleString('tr-TR',{timeZone:typeof me!=='undefined'?me.config?.timezone||'Europe/Istanbul':'Europe/Istanbul'}))}</time>`:'Henüz kesinleşmedi';
     const body=post=>{const doc=object(post.rich_text),html=root.VakaEditor?.render(doc);return html||'<p>'+esc(post.body).replace(/\n/g,'<br>')+'</p>';};
     function postHtml(post,received=false){

@@ -71,9 +71,9 @@ final class Admin {
         return ['deleted'=>true];
     }
 
-    public function mutate(array $u,string $op,array $p): array {
+    public function mutate(array $u,string $op,array $p,array $uploads=[]): array {
         Auth::researcher($u);$db=$this->app->db;$reason=trim($p['reason']??'');if(in_array($op,['new_attempt','labels','note','exclude','resolve_request','resolve_analysis'],true))demand($reason!=='','İşlem gerekçesi gerekli');
-        return $db->tx(function()use($db,$u,$op,$p,$reason){$id=$p['id']??uid();
+        return $db->tx(function()use($db,$u,$op,$p,$reason,$uploads){$id=$p['id']??uid();
             switch($op){
             case 'workspace_ai_model':
                 AiConfig::saveModel($db,$u,$this->app->config,$p['model']??null);
@@ -118,6 +118,14 @@ final class Admin {
                 if(!$old)$db->insert('cases',['owner_id'=>$u['id'],'id'=>$id,'title'=>$p['title'],'position'=>(int)($p['position']??1),'status'=>$status,'practice'=>!empty($p['practice'])?1:0,'test'=>$this->app->config['env']==='test'?1:0,'stop_access'=>!empty($p['stop_access'])?1:0,'rubric_id'=>$rubric]);
                 else $db->q('UPDATE cases SET title=?,position=?,status=?,practice=?,stop_access=?,rubric_id=? WHERE id=?',[$p['title'],(int)($p['position']??1),$status,!empty($p['practice'])?1:0,!empty($p['stop_access'])?1:0,$rubric,$id]);
                 $v=(int)($db->one('SELECT MAX(version) n FROM case_versions WHERE case_id=?',[$id])['n']??0)+1;$vid=uid();
+                if($old && !array_key_exists('quiz',$p)){
+                    $previous=$db->one('SELECT quiz FROM case_versions WHERE id=?',[$old['current_version']]);
+                    $p['quiz']=$previous['quiz']??[];
+                }
+                $materials=$p['materials']??[];
+                if(is_string($materials))$materials=obj($materials);
+                demand(is_array($materials),'Kaynak listesi geçersiz.');
+                if(isset($materials['items']) || $uploads)$p['materials']=CaseResources::prepare($db,$id,$materials,$uploads);
                 $db->insert('case_versions',['id'=>$vid,'case_id'=>$id,'version'=>$v,'created_at'=>now()]+self::caseContent($p));
                 $db->q('UPDATE cases SET current_version=? WHERE id=?',[$vid,$id]);Forum::ensure($db,$id);break;
             case 'assign':case 'assign_bulk':case 'late_access':

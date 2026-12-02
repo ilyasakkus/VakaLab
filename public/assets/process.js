@@ -2,7 +2,7 @@
 const processUiStates=new Map();
 function rememberProcessUi(){const root=document.querySelector('#process-data');if(!root)return;processUiStates.set(root.dataset.appId,{panels:[...root.querySelectorAll('[data-process-panel]')].filter(el=>el.open).map(el=>el.dataset.processPanel),draftField:getValue('process-draft-field'),section:getValue('process-event-section'),search:getValue('process-event-search'),heartbeats:!!document.querySelector('#process-heartbeats')?.checked,sharedForums:!!document.querySelector('#research-forums')?.open});}
 const processFieldNames={knowledge:'Ön bilgi',confidence:'Başlangıç güveni',difficulty:'Algılanan zorluk',severity:'Algılanan ciddiyet',final_confidence:'Nihai güven',final_difficulty:'Nihai algılanan zorluk',final_severity:'Nihai algılanan ciddiyet',problem:'Temel problem',decision:'Başlangıç kararı',reason:'Başlangıç gerekçesi',final_decision:'Nihai karar',final_reason:'Nihai gerekçe',reflection:'Yansıtma',question:'AI mesaj kutusu taslağı',forum_body_before:'Forum taslağı (Önce)',forum_body_after:'Forum taslağı (Sonra)'};
-const processSections={materials:'Ders kaynakları',quiz:'Ön hazırlık quizi',case:'Vaka metni',profile:'Vaka profili',initial:'Başlangıç değerlendirmesi',ai:'AI sohbeti',final:'Nihai değerlendirme',reflection:'Yansıtma',confirm:'Son teslim'};
+const processSections={materials:'Ders kaynakları',quiz:'Ön hazırlık quizi',case:'Vaka metni',profile:'Vaka profili',initial:'Başlangıç değerlendirmesi',ai:'AI sohbeti',final:'Nihai değerlendirme',evaluation:'Nihai değerlendirme',reflection:'Yansıtma',confirm:'Son teslim'};
 function processObject(value){if(value&&typeof value==='object')return value;try{return JSON.parse(value||'{}')||{};}catch{return {};}}
 function processChanges(before,after){before=processObject(before);after=processObject(after);return Object.keys(processFieldNames).filter(k=>(before[k]??'')!==(after[k]??'')).map(key=>({key,before:before[key]??'',after:after[key]??''}));}
 function processDuration(n){if(n===null||n===undefined||!Number.isFinite(Number(n))||Number(n)<0)return 'Ölçülemedi';n=Math.round(Number(n));return n>=60?`${Math.floor(n/60)} dk ${n%60} sn`:`${n} sn`;}
@@ -54,19 +54,19 @@ function processMaterialsQuizHtml(v){
     const rawQuiz=v.version?.quiz;
     const quiz=Array.isArray(rawQuiz)?rawQuiz:(typeof rawQuiz==='string'?processObject(rawQuiz):[]);
     const quizList=Array.isArray(quiz)?quiz:(Array.isArray(quiz?.questions)?quiz.questions:[]);
-    const materialClicks={};
+    const materialClicks=Object.create(null);
     const videoEvents=[];
     const quizEvents=[];
     for(const e of events){
         const p=processObject(e.payload);
         if(e.type==='material_click'){
             const key=p.title||p.url||p.id||'Bilinmeyen Materyal';
-            if(!materialClicks[key])materialClicks[key]={title:key,url:p.url,count:0,lastAt:e.client_at||e.received_at};
+            if(!materialClicks[key])materialClicks[key]={title:key,url:/^https?:\/\//i.test(p.url||'')?p.url:'',count:0,lastAt:e.client_at||e.received_at};
             materialClicks[key].count++;
             materialClicks[key].lastAt=e.client_at||e.received_at;
         }else if(e.type==='video_play'||e.type==='video_pause'||e.type==='video_ended'){
             videoEvents.push({type:e.type,time:p.time,at:e.client_at||e.received_at});
-        }else if(e.type==='quiz_answer'||e.type==='quiz_submit'){
+        }else if(['quiz_answer','quiz_submit','quiz_view'].includes(e.type)){
             quizEvents.push({type:e.type,at:e.client_at||e.received_at,answer:p.answer,question:p.question_id});
         }
     }
@@ -75,26 +75,27 @@ function processMaterialsQuizHtml(v){
     const pauses=videoEvents.filter(x=>x.type==='video_pause').length;
     const completed=videoEvents.some(x=>x.type==='video_ended');
     const lastVideoAt=videoEvents.length?videoEvents[videoEvents.length-1].at:null;
-    return `<details data-process-panel="materials-quiz" open><summary>Ders Kaynakları ve Ön Hazırlık Quiz Etkileşimleri</summary>
+    const hasQuiz=quizEvents.length>0||Object.keys(quizAnswers).length>0||!!draft.quiz_completed_at;
+    return `<details data-process-panel="materials-quiz" open><summary>Ders kaynakları${hasQuiz?' ve geçmiş quiz kayıtları':''}</summary>
         <div class="materials-quiz-summary">
-            <h3>Ders Videosu İzleme İstatistikleri</h3>
+            ${videoEvents.length?`<h3>Ders videosu izleme kayıtları</h3>
             <p>${materials.video_url?`<b>Tanımlı Video:</b> ${esc(materials.video_title||materials.video_url)}`:''}</p>
             <ul>
                 <li>Oynatma (Play) sayısı: <b>${plays}</b></li>
                 <li>Duraklatma (Pause) sayısı: <b>${pauses}</b></li>
                 <li>Tamamlama durumu: <b>${completed?'Video sonuna kadar izlendi':(plays>0?'İzleme devam etti / duraklatıldı':'Henüz izlenmedi')}</b></li>
                 ${lastVideoAt?`<li>Son video etkileşimi: ${displayTime(lastVideoAt)}</li>`:''}
-            </ul>
-            <h3>Ek Ders Materyalleri Tıklama Kayıtları</h3>
+            </ul>`:''}
+            <h3>Kaynaklara tıklamalar</h3>
             ${clickRows.length?`<div class="table-wrap"><table><thead><tr><th>Materyal / Bağlantı</th><th>Tıklama Sayısı</th><th>Son Tıklama Zamanı</th></tr></thead><tbody>${clickRows.map(m=>`<tr><td><b>${esc(m.title)}</b>${m.url?`<br><small><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.url)}</a></small>`:''}</td><td>${m.count} kez</td><td>${displayTime(m.lastAt)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Öğrenci henüz ek ders materyallerine tıklamadı.</p>'}
-            <h3>Ön Hazırlık Quizi Yanıtları</h3>
+            ${hasQuiz?`<h3>Ön hazırlık quizi yanıtları</h3>
             <p class="muted">Durum: <b>${draft.quiz_completed_at?'Tamamlandı ve kilitlendi':'Henüz tamamlanmadı / taslak'}</b>${draft.quiz_completed_at?' · '+displayTime(draft.quiz_completed_at):''}</p>
             ${quizList.length?`<div class="table-wrap"><table><thead><tr><th>Soru</th><th>Öğrencinin Yanıtı</th><th>Doğru Cevap</th><th>Durum</th></tr></thead><tbody>${quizList.map((q,idx)=>{
                 const ans=quizAnswers[q.id]??quizAnswers[idx];
                 const hasAnswer=ans!==undefined&&ans!==null&&ans!=='';
                 const isCorrect=q.correct!==undefined&&q.correct!==''?String(ans)===String(q.correct):null;
                 return `<tr><td><strong>${idx+1}. ${esc(q.question)}</strong></td><td>${hasAnswer?`<span class="pill">${esc(ans)}</span>`:'<span class="muted">Boş</span>'}</td><td>${q.correct!==undefined&&q.correct!==''?`<span class="pill">${esc(q.correct)}</span>`:'<span class="muted">—</span>'}</td><td>${isCorrect===true?'<b style="color:var(--success,#2e7d32)">✓ Doğru</b>':isCorrect===false?'<b style="color:var(--danger,#c62828)">✗ Yanlış</b>':'<span class="muted">—</span>'}</td></tr>`;
-            }).join('')}</tbody></table></div>`:'<p class="muted">Bu vakada tanımlı quiz sorusu bulunmuyor.</p>'}
+            }).join('')}</tbody></table></div>`:'<p class="muted">Bu vakada tanımlı quiz sorusu bulunmuyor.</p>'}`:''}
         </div>
     </details>`;
 }

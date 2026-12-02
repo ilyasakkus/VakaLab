@@ -196,12 +196,7 @@ function bindCaseTextFields(content,fields){
 }
 
 function caseForm(c){
-    const mats = typeof c?.materials === 'string' ? (JSON.parse(c.materials || '{}') || {}) : (c?.materials || {});
-    const rawQuiz = c?.quiz;
-    const quizItems = Array.isArray(rawQuiz) ? rawQuiz : (typeof rawQuiz === 'string' ? (JSON.parse(rawQuiz || '[]') || []) : []);
-    const quizList = Array.isArray(quizItems) ? quizItems : (Array.isArray(quizItems?.questions) ? quizItems.questions : []);
-
-    const quizFields=new WeakMap();
+    const resources=caseResourceItems(c?.materials);
     const dialog=showDialog(`<h2>${c?'Vakayı düzenle':'Vaka oluştur'}</h2>
         ${field('c-title','Başlık',c?.title)}
         ${field('c-position','Sıra',c?.position||1,'number')}
@@ -211,21 +206,13 @@ function caseForm(c){
         ${select('c-rubric','Rubrik',[['','Henüz bağlı değil'],...latestDefinitions().filter(d=>d.family==='rubric').map(d=>[d.id,d.name+' · v'+d.version])],c?.rubric_id||'')}
 
         <details class="spaced" open>
-            <summary><b>Ders Kaynakları & Video (Ön Hazırlık)</b></summary>
-            <p class="muted">Öğrenci vaka atandığında bu kaynakları ve videoyu izleyebilir. Veri toplama açılmasa bile bu bölüm açıktır.</p>
-            ${field('c-video-url','Ders Videosu URL (YouTube, Vimeo veya doğrudan MP4 linki)',mats.video_url||'')}
-            ${field('c-video-title','Video Başlığı',mats.video_title||'')}
-            ${field('c-video-desc','Video Açıklaması / Yönergesi','','textarea')}
-            <h4>Ek Ders Materyalleri & Bağlantılar</h4>
+            <summary>Ders kaynakları</summary>
+            <p class="muted">Kaynaklar öğrenciye vaka metninin altında birer sekme olarak görünür.</p>
             <div id="c-material-items" class="selection-list"></div>
-            <button type="button" class="secondary" id="add-material-item">+ Ek Materyal / Link Ekle</button>
-        </details>
-
-        <details class="spaced" open>
-            <summary><b>Ön Hazırlık Quizi (Soru ve Seçenekler)</b></summary>
-            <p class="muted">Öğrenci ders kaynaklarını inceledikten sonra bu soruları yanıtlar. Yanıtlar ve tıklamalar öğrenci adına sistemde kaydedilir.</p>
-            <div id="c-quiz-items"></div>
-            <button type="button" class="secondary" id="add-quiz-item">+ Soru Ekle</button>
+            <div class="row spaced">
+                <button type="button" class="secondary" id="add-material-file">Dosya ekle</button>
+                <button type="button" class="secondary" id="add-material-item">Bağlantı ekle</button>
+            </div>
         </details>
 
         <details class="spaced">
@@ -236,32 +223,29 @@ function caseForm(c){
         </details>
         <button class="spaced" id="commit">Vakayı kaydet</button>`,
         async()=>{
-            const materialItems=[...document.querySelectorAll('[data-material-row]')].map(row=>({
-                id:row.dataset.id||('mat_'+crypto.randomUUID().slice(0,8)),
-                title:row.querySelector('[data-mat-title]').value.trim(),
-                url:row.querySelector('[data-mat-url]').value.trim(),
-                desc:row.querySelector('[data-mat-desc]').value.trim()
-            })).filter(m=>m.title||m.url);
-
-            const materials={
-                video_url:getValue('c-video-url').trim(),
-                video_title:getValue('c-video-title').trim(),
-                ...readVideo(),
-                items:materialItems
-            };
-
-            const quizQuestions=[...document.querySelectorAll('[data-quiz-row]')].map(row=>{
-                const options=[...row.querySelectorAll('[data-quiz-option]')].map(el=>el.value.trim()).filter(Boolean);
-                const correct=row.querySelector('[data-quiz-correct]').value.trim();
-                return {
-                    id:row.dataset.id||('q_'+crypto.randomUUID().slice(0,8)),
-                    ...quizFields.get(row)(),
-                    options,
-                    correct
-                };
-            }).filter(q=>q.question.trim()&&q.options.length);
-
-            await api('admin',{
+            const uploads=new FormData();
+            const items=[...dialog.querySelectorAll('[data-material-row]')].map((row,index)=>{
+                const title=row.querySelector('[data-mat-title]').value.trim();
+                const item={id:row.dataset.id,title,desc:row.querySelector('[data-mat-desc]').value.trim()};
+                const input=row.querySelector('[data-mat-file]');
+                if(input){
+                    const file=input.files[0];
+                    if(file){
+                        demandUi(file.size>0 && file.size<=8*1024*1024,'Kaynak dosyası boş veya 8 MB sınırını aşıyor.');
+                        item.upload='file_'+index;
+                        uploads.append(item.upload,file);
+                    }else{
+                        demandUi(row.dataset.fileId,'Kaynak için bir dosya seçin.');
+                        item.file_id=row.dataset.fileId;
+                    }
+                }else{
+                    item.url=safeExternalUrl(row.querySelector('[data-mat-url]').value);
+                    demandUi(item.url,'Kaynak için geçerli bir HTTP veya HTTPS bağlantısı girin.');
+                    item.pdf=row.querySelector('[data-mat-pdf]').checked;
+                }
+                return item;
+            });
+            const payload={
                 action:'case',
                 ...(c?{id:c.id}:{}),
                 title:getValue('c-title'),
@@ -271,68 +255,39 @@ function caseForm(c){
                 rubric_id:getValue('c-rubric'),
                 practice:$('#c-practice').checked,
                 stop_access:$('#c-stop').checked,
-                materials,
-                quiz:quizQuestions
-            });
+                materials:{items}
+            };
+            if([...uploads.keys()].length){
+                uploads.append('payload',JSON.stringify(payload));
+                await api('admin',uploads);
+            }else await api('admin',payload);
             await adminHome();
         }
     );
     dialog.classList.add('case-editor-dialog');
     const readCase=bindCaseTextFields(c,{body:$('#c-body'),instructions:$('#c-instructions'),notes:$('#c-notes')});
-    const readVideo=bindCaseTextFields(mats,{video_desc:$('#c-video-desc')});
-    const unmountFields=container=>container.querySelectorAll('textarea').forEach(el=>window.VakaEditor?.unmount(el));
-    dialog.addEventListener('close',()=>unmountFields(dialog),{once:true});
+    dialog.addEventListener('close',()=>dialog.querySelectorAll('textarea').forEach(el=>window.VakaEditor?.unmount(el)),{once:true});
 
-    const addMatRow=(item={id:'',title:'',url:'',desc:''})=>{
+    function addResource(item={},fileRow=false){
         const row=document.createElement('div');
         row.className='card';
-        row.setAttribute('data-material-row','');
-        row.dataset.id=item.id||('mat_'+crypto.randomUUID().slice(0,8));
-        row.innerHTML=`<div class="toolbar"><strong>Materyal / Bağlantı</strong><button type="button" class="secondary" data-remove-mat>Kaldır</button></div>
-            <label>Başlık</label><input type="text" data-mat-title value="${esc(item.title)}" placeholder="Örn. Ders Sunumu (PDF)">
-            <label>URL / Link</label><input type="text" data-mat-url value="${esc(item.url)}" placeholder="https://...">
-            <label>Açıklama</label><input type="text" data-mat-desc value="${esc(item.desc)}" placeholder="Kısa açıklama veya yönerge">`;
+        row.dataset.materialRow='';
+        row.dataset.id=item.id||crypto.randomUUID();
+        if(item.file_id)row.dataset.fileId=item.file_id;
+        row.innerHTML=`<div class="toolbar"><strong>${fileRow?'Dosya':'Bağlantı'}</strong><button type="button" class="secondary" data-remove-mat>Kaynağı kaldır</button></div>
+            <label>Kaynak başlığı<input type="text" data-mat-title value="${esc(item.title)}"></label>
+            ${fileRow?`<label>${item.filename?'Dosyayı değiştir':'Dosya seç'}<input type="file" data-mat-file accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.png,.jpg,.jpeg"></label>
+                ${item.filename?`<small>Mevcut dosya · ${esc(item.filename)}</small><br>`:''}
+                <small>PDF, Word, PowerPoint, Excel, TXT, PNG veya JPEG · En fazla 8 MB</small>`:
+                `<label>Kaynak adresi<input type="url" data-mat-url value="${esc(item.url)}" placeholder="https://…"></label>
+                <label class="inline-check"><input type="checkbox" data-mat-pdf ${item.pdf?'checked':''}>PDF olarak önizle</label>`}
+            <label>Açıklama (isteğe bağlı)<input type="text" data-mat-desc value="${esc(item.desc)}"></label>`;
         row.querySelector('[data-remove-mat]').onclick=()=>row.remove();
         $('#c-material-items').append(row);
-    };
-
-    const addQuizRow=(q={id:'',question:'',options:['',''],correct:'',explanation:''})=>{
-        const row=document.createElement('div');
-        row.className='card';
-        row.setAttribute('data-quiz-row','');
-        row.dataset.id=q.id||('q_'+crypto.randomUUID().slice(0,8));
-        const opts=Array.isArray(q.options)&&q.options.length?q.options:['',''];
-        const prefix='c-quiz-'+crypto.randomUUID();
-        row.innerHTML=`<div class="toolbar"><strong>Quiz Sorusu</strong><button type="button" class="secondary" data-remove-quiz>Soruyu Kaldır</button></div>
-            <label for="${prefix}-question">Soru Metni</label><textarea id="${prefix}-question" data-quiz-question placeholder="Soruyu buraya yazın"></textarea>
-            <div class="quiz-options-container"><label>Seçenekler</label><div data-quiz-options-list></div><button type="button" class="secondary" data-add-option>+ Seçenek Ekle</button></div>
-            <label>Doğru Cevap (Opsiyonel)</label><input type="text" data-quiz-correct value="${esc(q.correct||'')}" placeholder="Doğru seçeneğin tam metni (opsiyonel)">
-            <label for="${prefix}-explanation">Çözüm / Açıklama Notu (Opsiyonel)</label><textarea id="${prefix}-explanation" data-quiz-explanation placeholder="Açıklama veya doğru yanıt gerekçesi"></textarea>`;
-        const optsList=row.querySelector('[data-quiz-options-list]');
-        const addOpt=(val='')=>{
-            const optDiv=document.createElement('div');
-            optDiv.className='row';
-            optDiv.style.marginBottom='6px';
-            optDiv.style.flexWrap='nowrap';
-            optDiv.innerHTML=`<input type="text" data-quiz-option value="${esc(val)}" placeholder="Seçenek metni" style="flex:1;width:auto;min-width:0"><button type="button" class="secondary" data-remove-opt style="flex-shrink:0">×</button>`;
-            optDiv.querySelector('[data-remove-opt]').onclick=()=>optDiv.remove();
-            optsList.append(optDiv);
-        };
-        opts.forEach(addOpt);
-        row.querySelector('[data-add-option]').onclick=()=>addOpt('');
-        row.querySelector('[data-remove-quiz]').onclick=()=>{unmountFields(row);row.remove();};
-        $('#c-quiz-items').append(row);
-        quizFields.set(row,bindCaseTextFields(q,{question:row.querySelector('[data-quiz-question]'),explanation:row.querySelector('[data-quiz-explanation]')}));
-    };
-
-    if(Array.isArray(mats.items)&&mats.items.length){
-        mats.items.forEach(addMatRow);
     }
-    if(quizList.length){
-        quizList.forEach(addQuizRow);
-    }
-    $('#add-material-item').onclick=()=>addMatRow();
-    $('#add-quiz-item').onclick=()=>addQuizRow();
+    resources.forEach(item=>addResource(item,!!item.file_id));
+    $('#add-material-item').onclick=()=>addResource();
+    $('#add-material-file').onclick=()=>addResource({},true);
 }
 function assignmentForm(caseId){
     if(!dash.cases.length){notify('Önce bir vaka ekleyin.');return;}

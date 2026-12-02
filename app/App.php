@@ -27,13 +27,19 @@ final class App {
             $a=['id'=>uid(),'user_id'=>$u['id'],'case_id'=>$case,'version_id'=>$c['current_version'],'state'=>'initial','revision'=>0,'draft'=>js(Rules::draft([])),'created_at'=>now()];$this->db->insert('applications',$a);return $this->db->one('SELECT * FROM applications WHERE id=?',[$a['id']]);
         }));
     }
-    public function view(array $u,string $id): array {
-        $a=$this->access($u,$id);$v=$this->db->one('SELECT * FROM case_versions WHERE id=?',[$a['version_id']]);
+    public function caseVersion(array $a): array {
+        $v=$this->db->one('SELECT * FROM case_versions WHERE id=?',[$a['version_id']]);
         $current=$this->db->one('SELECT v.materials,v.quiz FROM cases c JOIN case_versions v ON v.id=c.current_version WHERE c.id=?',[$a['case_id']]);
         if($current){
             if(($a['state']!=='submitted'||empty($v['materials'])||$v['materials']==='{}')&&!empty($current['materials']))$v['materials']=$current['materials'];
             if(($a['state']!=='submitted'||empty($v['quiz'])||$v['quiz']==='[]')&&!empty($current['quiz']))$v['quiz']=$current['quiz'];
         }
+        return $v;
+    }
+
+    public function view(array $u,string $id): array {
+        $a=$this->access($u,$id);
+        $v=$this->caseVersion($a);
         $result=['application'=>$a,'version'=>['id'=>$v['id'],'version'=>$v['version'],'body'=>$v['body'],'instructions'=>$v['instructions'],'rich_text'=>RichText::studentCaseFields($v),'materials'=>$v['materials']?:'{}','quiz'=>$v['quiz']?:'[]'], 'messages'=>$this->db->all('SELECT id,seq,role,content,status,created_at FROM messages WHERE app_id=? ORDER BY seq',[$id]),'snapshots'=>$this->db->all('SELECT * FROM snapshots WHERE app_id=?',[$id])];
         $result['forum_participation']=['before'=>0,'after'=>0];foreach($this->db->all('SELECT f.phase,COUNT(*) n FROM forum_posts p JOIN case_forums f ON f.id=p.forum_id WHERE p.app_id=? GROUP BY f.phase',[$id]) as $count)$result['forum_participation'][$count['phase']]=(int)$count['n'];
         if($u['role']==='researcher'){
