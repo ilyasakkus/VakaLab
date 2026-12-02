@@ -5,7 +5,7 @@ ApiRuntime::start();
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');header('Referrer-Policy: same-origin');header('X-Robots-Tag: noindex, nofollow');
 try{
     $config=cfg();demand($config['env']!=='production'||$config['https'],'Üretimde HTTPS zorunlu',503);
-    $db=new Db($config);Migration::forums($db);Migration::research($db);Migration::materials($db);Migration::caseFormatting($db);Migration::workspaceAiModels($db);Migration::caseResources($db);$auth=new Auth($db);$auth->session();$op=$_GET['op']??'me';$p=[];
+    $db=new Db($config);Migration::forums($db);Migration::research($db);Migration::materials($db);Migration::caseFormatting($db);Migration::workspaceAiModels($db);Migration::caseResources($db);Migration::forumReactions($db);$auth=new Auth($db);$auth->session();$op=$_GET['op']??'me';$p=[];
     if($_SERVER['REQUEST_METHOD']==='POST'){
         $auth->csrf();
         if($op==='admin' && str_starts_with(strtolower($_SERVER['CONTENT_TYPE']??''),'multipart/form-data')){
@@ -18,7 +18,7 @@ try{
             $p=obj(file_get_contents('php://input'));
         }
     }
-    $writes=['login','register','reset_password','logout','preview','start','save','initial','submit','chat','forum_post','events','onboarding','admin','new_run','step','decision','report','message_labels','holistic','research'];
+    $writes=['login','register','reset_password','logout','preview','start','save','initial','submit','chat','forum_post','forum_reaction','events','onboarding','admin','new_run','step','decision','report','message_labels','holistic','research'];
     if(in_array($op,$writes,true))demand($_SERVER['REQUEST_METHOD']==='POST','POST gerekli',405);
     if($op==='token'){$result=['csrf'=>$_SESSION['csrf']];}
     elseif($op==='login'){$u=$auth->login($p['login']??'',$p['password']??'');$result=['role'=>$u['role'],'csrf'=>$_SESSION['csrf']];}
@@ -47,6 +47,7 @@ try{
         case 'view':$result=$app->view($u,$id);break;
         case 'save':case 'initial':case 'submit':$result=$app->save($u,$id,$p,$op);break;
         case 'forum':$result=(new Forum($app))->listing($u,$id,(string)($_GET['phase']??''),(string)($_GET['after']??''));break;
+        case 'forum_reaction':$result=(new Forum($app))->react($u,$id,$p);break;
         case 'forum_post':$result=(new Forum($app))->post($u,$id,$p);break;
         case 'chat':$result=$app->chat($u,$id,$p);break;
         case 'events':$result=(new Telemetry($app))->ingest($u,$id,$p,$session);break;

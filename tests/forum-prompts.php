@@ -11,13 +11,13 @@ promptCheck($draft['problem']===''&&$draft['decision']===''&&$draft['reason']===
 $a=$app->save($u,$id,['revision'=>0,'draft'=>$draft]);promptDeny(fn()=>$app->save($u,$id,['revision'=>$a['revision'],'draft'=>$draft],'initial'),422,'cannot finish before discussion without own contribution');
 $otherPost=$forum->post($peer,$b['id'],['phase'=>'before','body'=>'PEER BEFORE: gizli bireysel yanıt değil, ortak mesaj.','key'=>uid()])['post'];
 promptDeny(fn()=>$app->save($u,$id,['revision'=>$a['revision'],'draft'=>$draft],'initial'),422,'classmate contribution cannot stand in for own answer');
-$one=$forum->post($u,$id,['phase'=>'before','body'=>'Öğrencilerin farklı koşullarını dinleyip adil destek planlarım.','parent_id'=>$otherPost['id'],'key'=>uid()])['post'];
+$one=$forum->post($u,$id,['phase'=>'before','body'=>'Öğrencilerin farklı koşullarını dinleyip adil destek planlarım.','key'=>uid()])['post'];
 promptCheck(count($forum->listing($u,$id,'before')['questions'])===3,'before forum publishes exactly three guiding questions');
 promptCheck($app->view($u,$id)['forum_participation']===['before'=>1,'after'=>0],'participation counts isolated to current student application');
 $a=$app->save($u,$id,['revision'=>$a['revision'],'draft'=>$draft],'initial');
-promptCheck($a['initial_at']!==null&&$a['state']==='working','own forum reply unlocks AI without removed individual answer fields');
+promptCheck($a['initial_at']!==null&&$a['state']==='working','own forum contribution unlocks AI without removed individual answer fields');
 $snap=obj($db->one("SELECT body FROM snapshots WHERE app_id=? AND kind='initial'",[$id])['body']);
-promptCheck($snap['response_mode']==='forum'&&array_column($snap['forum_posts'],'id')===[$one['id']]&&$snap['forum_posts'][0]['parent_id']===$otherPost['id'],'initial snapshot freezes own contribution with exact reply reference');
+promptCheck($snap['response_mode']==='forum'&&array_column($snap['forum_posts'],'id')===[$one['id']]&&$snap['forum_posts'][0]['parent_id']===null,'initial snapshot freezes own contribution as an independent initial post');
 $downgrade=$draft;unset($downgrade['response_mode']);promptDeny(fn()=>$app->save($u,$id,['revision'=>$a['revision'],'draft'=>$downgrade]),409,'confirmed forum workflow cannot switch back to bypass contribution rules');
 $request=$app->chat($u,$id,['text'=>'Bu vaka hakkında başka hangi bakış açısını düşünebilirim?','key'=>uid()]);promptCheck($request['status']==='completed','private AI conversation still works');
 $final=$draft+['unused'=>true];$final['reflection']='Görüşümü yeniden gözden geçirerek kararımı gerekçelendirdim.';$final['final_confidence']=8;$final['final_difficulty']=4;$final['final_severity']=7;

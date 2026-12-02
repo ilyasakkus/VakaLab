@@ -18,11 +18,29 @@ $a=$app->start($u,'test-case-1');$b=$app->start($v,'test-case-1');$id=$a['id'];$
 $original=$db->one('SELECT * FROM applications WHERE id=?',[$id]);
 $payload=['phase'=>'before','body'=>'İlk görüşüm: öğrencilerin koşulları dikkate alınmalı.','key'=>uid(),'parent_id'=>null];
 $one=$forum->post($u,$id,$payload)['post'];
-checkForum($forum->post($u,$id,$payload)['duplicate']&&count($forum->listing($v,$bid,'before')['posts'])===1,'retry returns same message and classmates see it');
+$blind=$forum->listing($v,$bid,'before',$one['id']);
+checkForum($forum->post($u,$id,$payload)['duplicate']&&$blind['posts']===[]&&!$blind['can_read']&&$blind['can_post']&&$blind['next_after']===''&&!$blind['has_more'],'before sharing, peers receive no messages, counts or cursor and can compose a first post');
+$vote=['phase'=>'before','post_id'=>$one['id'],'reaction'=>'like','active'=>true,'key'=>uid()];
+denyForum(fn()=>$forum->react($v,$bid,$vote),409,'blind student cannot react');
+denyForum(fn()=>$forum->post($v,$bid,['phase'=>'before','body'=>'Yanıt','parent_id'=>$one['id'],'key'=>uid()]),409,'first contribution must be independent');
+$forum->post($v,$bid,['phase'=>'before','body'=>'Önce kendi görüşüm.','key'=>uid()]);
+$like=$forum->react($v,$bid,$vote)['reactions'];
+checkForum($like===['favorite'=>false,'vote'=>'like','likes'=>1,'dislikes'=>0],'first post unlocks votes on messages');
+$favorite=array_replace($vote,['reaction'=>'favorite','key'=>uid()]);$forum->react($v,$bid,$favorite);
+$dislike=array_replace($vote,['reaction'=>'dislike','key'=>uid()]);$state=$forum->react($v,$bid,$dislike)['reactions'];
+checkForum($state===['favorite'=>true,'vote'=>'dislike','likes'=>0,'dislikes'=>1]&&$forum->react($v,$bid,$vote)['reactions']===$state,'switching votes keeps favorite and replaying an old request cannot restore a vote');
+$forum->react($v,$bid,array_replace($favorite,['active'=>false,'key'=>uid()]));
+$cleared=$forum->react($v,$bid,array_replace($dislike,['active'=>false,'key'=>uid()]))['reactions'];
+checkForum($cleared===ForumReactions::EMPTY_STATE,'student can remove favorite and vote independently');
+$history=$forum->research($r,$bid)['before']['reaction_events'];
+checkForum(count($history)===5&&array_column($history,'previous_value')===['none','none','like','favorite','dislike']&&$history[2]['user_id']===$v['id']&&$history[2]['post_id']===$one['id'],'server records actor, target, previous and new states for all changes');
+checkForum(count($forum->research($r,$id)['before']['reaction_events'])===5,'author report also includes received reactions');
+denyForum(fn()=>$forum->react($r,$id,$vote),403,'researcher view is read only');
+
 $two=$forum->post($u,$id,['phase'=>'before','body'=>'İkinci bağımsız görüşüm','key'=>uid()])['post'];
 $reply=$forum->post($v,$bid,['phase'=>'before','body'=>'Bu görüşe katılıyorum, ek destek de sağlanabilir.','parent_id'=>$one['id'],'key'=>uid()])['post'];
 $nested=$forum->post($u,$id,['phase'=>'before','body'=>'Nasıl bir destek önerirsiniz?','parent_id'=>$reply['id'],'key'=>uid()])['post'];
-checkForum(count($forum->listing($u,$id,'before')['posts'])===4&&$nested['parent_id']===$reply['id'],'multiple root posts and nested peer replies work');
+checkForum(count($forum->listing($u,$id,'before')['posts'])===5&&$nested['parent_id']===$reply['id'],'multiple root posts and nested peer replies work');
 checkForum($db->one('SELECT * FROM applications WHERE id=?',[$id])===$original,'forum posting does not alter individual answers or revision');
 $peer=$forum->listing($v,$bid,'before')['posts'][0];
 checkForum(isset($peer['author'])&&!isset($peer['client_key'],$peer['login'],$peer['app_id'],$peer['version_id']),'student projection exposes names without private identifiers');
@@ -48,9 +66,14 @@ denyForum(fn()=>$forum->post($u,$id,['phase'=>'before','body'=>'Too late','key'=
 checkForum(!$forum->listing($u,$id,'after')['can_read'],'initial confirmation alone does not open after forum');
 $request=$app->chat($u,$id,['key'=>uid(),'text'=>'Özel AI sorum']);
 checkForum($request['status']==='completed'&&$forum->listing($u,$id,'after')['can_post'],'individual AI response opens after forum');
+$afterBlind=$forum->listing($u,$id,'after');
+checkForum(!$afterBlind['can_read']&&$afterBlind['can_post']&&$afterBlind['posts']===[],'before contribution and AI exposure do not reveal the after discussion');
 $after=$forum->post($u,$id,['phase'=>'after','body'=>'AI sonrası görüşüm değişti.','key'=>uid()])['post'];
 checkForum(count($forum->listing($u,$id,'after')['posts'])===1&&!$forum->listing($v,$bid,'after')['can_read'],'stages isolated and peer without AI cannot see after posts');
 denyForum(fn()=>$forum->post($u,$id,['phase'=>'after','body'=>'Cross phase','parent_id'=>$one['id'],'key'=>uid()]),422,'reply cannot cross before/after phase');
+denyForum(fn()=>$forum->react($u,$id,array_replace($vote,['phase'=>'after','key'=>uid()])),404,'reaction target cannot cross phases');
+$forum->react($u,$id,['phase'=>'after','post_id'=>$after['id'],'reaction'=>'favorite','active'=>true,'key'=>uid()]);
+denyForum(fn()=>$forum->react($u,$id,array_replace($vote,['key'=>uid()])),409,'completed before stage rejects reactions');
 $postRow=$db->one('SELECT * FROM forum_posts WHERE id=?',[$after['id']]);$postRow['id']=uid();$postRow['client_key']=uid();$postRow['parent_id']=$one['id'];
 try{$db->insert('forum_posts',$postRow);throw new RuntimeException('Missing FK');}catch(PDOException){checkForum(true,'database enforces same-board parent reference');}
 $db->q("UPDATE messages SET status='failed' WHERE app_id=? AND role='assistant'",[$id]);checkForum(!$forum->listing($u,$id,'after')['can_read'],'failed assistant output does not count as AI exposure');
@@ -76,6 +99,9 @@ $filters=['include_test'=>1,'include_practice'=>1,'include_excluded'=>1,'app_id'
 checkForum(count($data['case_forums'])===2&&count($data['forum_posts'])===5,'exports honor application filter and include both boards');
 $exported=array_column($data['forum_posts'],null,'id');checkForum($exported[$after['id']]['phase']==='after'&&$exported[$nested['id']]['parent_id']===$reply['id']&&(int)$exported[$one['id']]['attempt_no']===1,'export retains stage, reply references and attempt metadata');
 $coded=$export->dataset($r,$filters+['coded'=>1]);checkForum(!str_contains(js($coded['forum_posts']),$after['body'])&&!str_contains(js($coded['forum_posts']),$u['id'])&&isset($coded['forum_posts'][0]['participant']),'coded export strips post text and direct identity');
+checkForum(count($coded['forum_reaction_events'])===1 && $coded['forum_reaction_events'][0]['user_id']===ResearchExport::participant($u['id']),'filtered coded reaction export contains pseudonymous actor, message and phase');
+$reactionBundle=(new ResearchExport($app))->build($r,$filters+['phase'=>'after']);
+checkForum(count($reactionBundle['tables']['forum_reaction_events'])===1 && $reactionBundle['tables']['forum_reaction_events'][0]['message_id']===$after['id'] && str_contains(ResearchExport::files($reactionBundle)['forum_reaction_events.csv'],$after['id']),'research CSV includes filtered server reaction history');
 checkForum(!$export->dataset($r,[])['forum_posts'],'default exports exclude synthetic posts');
 $db->q('UPDATE applications SET excluded=1 WHERE id=?',[$id]);checkForum(!$export->dataset($r,['include_test'=>1,'app_id'=>$id])['forum_posts'],'excluded applications filtered from forum export');$db->q('UPDATE applications SET excluded=0 WHERE id=?',[$id]);
 $new=$admin->mutate($r,'case',['title'=>'Yeni vaka','body'=>'Yeni vaka metni','status'=>'active']);

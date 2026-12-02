@@ -27,6 +27,8 @@ final class Export {
         // Select posts through the already-filtered applications, preserving
         // test/exclusion, participant and researcher workspace boundaries.
         $appIds=array_column($apps,'id');$forumIds=[];
+        $out['forum_reaction_events']=ForumReactions::export($db,$appIds,$p,$coded);
+        $out['dictionary'][]=['field'=>'forum_reaction_events','meaning'=>'Her satır, öğrencinin bir mesaj üzerindeki tepkisinde kaydedilen değişikliktir. previous_value ve new_value önceki ve sonraki seçimi, none boş seçimi gösterir. Zaman sunucu UTC zamanıdır.'];
         foreach($db->all('SELECT p.*,f.case_id,f.phase,a.attempt_no FROM forum_posts p JOIN case_forums f ON f.id=p.forum_id JOIN applications a ON a.id=p.app_id JOIN cases c ON c.id=f.case_id WHERE c.owner_id=? ORDER BY p.created_at,p.id',[$u['id']]) as $post){
             if(!in_array($post['app_id'],$appIds,true))continue;$forumIds[]=$post['forum_id'];
             if($coded){$post['participant']='P-'.substr(hash('sha256',$post['user_id']),0,12);unset($post['user_id'],$post['client_key']);$post['body']='[kodlanmış çıktıda metin çıkarıldı]';$post['rich_text']='[çıkarıldı]';}

@@ -21,7 +21,10 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log(`PASS ADMIN FORUM DOM $
  check($('.research-forum-snapshots').textContent.includes('ÖNCE KENDİ KATKIM')&&$('.research-forum-snapshots').textContent.includes('SONRA KENDİ KATKIM'),'finalized forum evidence displayed from real snapshots');
  check($('[data-process-panel=conversation]').textContent.includes('ÖZEL AI SORUSU')&&!$('[data-process-panel=forum-contributions]').textContent.includes('ÖZEL AI SORUSU'),'individual AI conversation stays separate from peer discussions');
  check($('#process-event-section option[value=initial]').textContent==='Genel Tartışma Forumu (Önce)'&&$('#process-event-section option[value=final]').textContent==='Genel Tartışma Forumu (Sonra)','log filters use correct forum section names');
+ const history=$('[data-research-phase=before] .research-reactions');
+ check(history.textContent.includes('Yok → Favori')&&history.textContent.includes('Yok → Beğeni')&&history.querySelectorAll('li').length===2,'researcher sees sent and received changes per message');
  const canonical=run('VakaResearchForum.eventRows(fixture.view)');
+ check(canonical.filter(e=>e.type==='server_forum_reaction').length===1,'personal activity log attributes only the selected student’s reaction');
  check(canonical.filter(e=>e.type==='server_forum_post').length===5&&!canonical.some(e=>e.type==='forum_posted'),'client send duplicates replaced by server-confirmed posts');
  check(all('.event-table .pill').some(el=>el.textContent==='Sunucu')&&all('.event-table .pill').some(el=>el.textContent==='Tarayıcı'),'timeline distinguishes server evidence from browser observation');
  const rootId=fixture.view.forum_posts.find(p=>p.body.startsWith('ÖNCE KENDİ')).id;$('#process-event-search').value=rootId;$('#process-event-search').dispatchEvent(new w.Event('input'));

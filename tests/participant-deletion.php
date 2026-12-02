@@ -25,6 +25,7 @@ $forum=new Forum($app);
 $post=$forum->post($student,$first['id'],['phase'=>'before','key'=>uid(),'body'=>'Katkım'])['post'];
 $peer=$db->one("SELECT * FROM users WHERE id='test-student-2'");
 $peerApp=$app->start($peer,'test-case-1');
+$forum->post($peer,$peerApp['id'],['phase'=>'before','key'=>uid(),'body'=>'İlk görüşüm']);
 $reply=$forum->post($peer,$peerApp['id'],['phase'=>'before','key'=>uid(),'parent_id'=>$post['id'],'body'=>'Yanıtım'])['post'];
 $updated=$review($researcher,['confirmation'=>$assigned['confirmation']]);
 demand(array_column($updated['cases'],'id')===['test-case-1']&&$updated['confirmation']!==$assigned['confirmation'],'A new participation requires a fresh confirmation');
