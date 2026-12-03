@@ -104,17 +104,18 @@ body[data-ui-role="student"] .student-step-position { font-size: 12px; color: va
 .forum-heading > button { padding: 8px 13px; font-size: 13px; }
 .forum-permission:not(:empty) { padding: 12px 16px; border-left: 3px solid #b18c3e; background: #fff6e5; border-radius: 5px; line-height: 1.7; }
 .forum-error:not([hidden]) { padding: 12px 16px; border: 1px solid #c7968d; background: #fff3ef; color: #8a3030; border-radius: 7px; margin: 12px 0; }
-.forum-feed { max-height: 650px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 6px 2px 0; scrollbar-width: thin; }
+.forum-feed { max-height: 650px; overflow-y: auto; overscroll-behavior-x: contain; padding: 2px 6px 2px 0; scrollbar-width: thin; }
 .forum-feed[hidden], .forum-composer[hidden], .forum-reply-target[hidden], [data-forum-more][hidden] { display: none; }
 .forum-post { margin: 9px 0; padding: 14px clamp(14px, 2vw, 24px) 8px; border: 1px solid #dce4de; border-radius: 10px; background: #fff; min-width: 0; overflow-wrap: anywhere; }
 .forum-post.is-reply { border-inline-start: 3px solid #aac2b1; margin-inline-start: 14px; }
 .forum-post[data-depth="2"] { margin-inline-start: 26px; }
 .forum-post:is([data-depth="3"],[data-depth="4"],[data-depth="5"],[data-depth="6"]) { margin-inline-start: 38px; }
+.forum-post:has(> .forum-post-heading .forum-own) { border-color: #e6d69f; background: #fff9e5; }
 .forum-post.is-selected-student { border-color: #6b9a79; background: #edf6ee; }
 .forum-post-heading { gap: 4px 12px; align-items: baseline; font-size: 13px; }
 .forum-post-heading strong { min-width: 0; }
-.forum-post-heading time, .forum-own { color: var(--muted); font-size: 12px; }
-.forum-own { margin-inline-start: 4px; font-weight: 400; }
+.forum-post-heading time { color: var(--muted); font-size: 12px; }
+.forum-own { display: inline-block; margin-inline-start: 4px; padding: 1px 7px; border-radius: 999px; background: #e1f0fc; color: #235473; font-size: 12px; font-weight: 600; line-height: 1.5; }
 .forum-parent { margin: 8px 0 0; padding-inline-start: 8px; border-inline-start: 2px solid #c8d8cd; color: var(--muted); font-size: 12px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :is(.forum-post-body, .case-rich-text) { margin: 14px 0; line-height: 1.8; white-space: normal; overflow-wrap: anywhere; }
 :is(.forum-post-body, .case-rich-text) p { margin: 0 0 .8em; white-space: pre-wrap; }:is(.forum-post-body, .case-rich-text) p:last-child { margin-bottom: 0; }
@@ -283,7 +284,7 @@ body[data-ui-role="student"] .grid > div > select { flex: 0 0 auto; }
 body[data-ui-role="student"] .warning { padding: 16px 18px; font-size: 14px; line-height: 1.75; }
 body[data-ui-role="student"] .chat { margin-top: 24px; padding: 0 4px 8px; min-height: min(32vh, 240px); max-height: 68vh; scrollbar-width: thin; }
 body[data-ui-role="student"] .chat-frame { position: relative; }
-body[data-ui-role="student"] .chat { overflow-anchor: none; overscroll-behavior: contain; }
+body[data-ui-role="student"] .chat { overflow-anchor: none; overscroll-behavior-x: contain; }
 body[data-ui-role="student"] .chat-latest { position: absolute; right: 16px; bottom: 12px; z-index: 1; padding: 8px 14px; border-color: #a5bfae; border-radius: 24px; box-shadow: 0 3px 14px #183b4026; font-size: 12px; }
 body[data-ui-role="student"] .chat-latest[hidden] { display: none; }
 body[data-ui-role="student"] .message.chat-waiting { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: fit-content; min-width: 170px; white-space: normal; }

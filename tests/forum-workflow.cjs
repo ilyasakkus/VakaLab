@@ -14,6 +14,17 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log(`PASS FORUM WORKFLOW ${
  section='initial';renderWork();`);
  await run('forumViews[0].ready');
  check(!w.document.querySelector('#work-previous, #work-next')&&w.document.querySelector('[data-section=initial]').getAttribute('aria-current')==='step','case tabs show the current step without previous and next controls');
+ const feed=w.document.querySelector('.forum-feed'),pageMoves=[];
+ Object.defineProperties(feed,{clientHeight:{value:200},scrollHeight:{value:801}});
+ w.scrollBy=(x,y)=>pageMoves.push(y);
+ function wheelAt(top,deltaY,options={}){
+     feed.scrollTop=top;
+     const event=new w.WheelEvent('wheel',{cancelable:true,deltaY,...options});
+     feed.dispatchEvent(event);
+     return event.defaultPrevented;
+ }
+ check(wheelAt(600.5,30)&&wheelAt(0.5,-30)&&pageMoves.join(',')==='30,-30','wheel continues onto the page at fractional bottom and top boundaries');
+ check(!wheelAt(300,30)&&!wheelAt(600.5,30,{ctrlKey:true})&&!wheelAt(600.5,20,{deltaX:40})&&pageMoves.length===2,'ordinary inner scrolling, pinch zoom and horizontal gestures keep native behavior');
  check(!['problem','decision','reason'].some(id=>w.document.querySelector('#'+id))&&w.document.querySelectorAll('.ql-editor').length===1,'before section has one forum composer and no individual answer inputs');
  check(w.document.querySelectorAll('.forum-questions h4').length===3&&w.document.querySelector('[data-section=initial]').getAttribute('aria-label').includes('Genel Tartışma Forumu (Önce)'),'three question headings guide discussion inside correctly named step');
  run("VakaEditor.get(document.querySelector('#forum_body_before')).insertText(0,'Ortak görüş','user')");
