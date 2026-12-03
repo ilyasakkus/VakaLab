@@ -28,10 +28,11 @@
             return `<button type="button" class="forum-reaction" data-reaction="${kind}" data-tooltip="${tooltip}" aria-label="${tooltip}" aria-pressed="${selected}" ${enabled?'':'disabled'}>${icon(kind)}</button>`;
         }).join('');
     }
+    const dateFormat=new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Istanbul'});
     function postHtml(posts,canPost,editor,highlightUser){
         const byId=new Map(posts.map(post=>[post.id,post]));
         return threadRows(posts).map(({post,depth})=>{
-            const parent=byId.get(post.parent_id);let time='';try{time=new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Istanbul'}).format(new Date(post.created_at));}catch{time='—';}
+            const parent=byId.get(post.parent_id);let time='';try{time=dateFormat.format(new Date(post.created_at));}catch{time='—';}
             const rich=post.rich_text&&editor?.render(post.rich_text),body=rich||'<p>'+escape(post.body).replace(/\n/g,'<br>')+'</p>';
             const id=escape(post.id);
             return `<article class="forum-post ${depth?'is-reply':''} ${post.author_id===highlightUser?'is-selected-student':''}" data-forum-post="${id}" data-depth="${depth}">
@@ -52,19 +53,19 @@
         const key=`vakalab:forum:${userId}:${appId}:${phase}`,store=options.storage||root.sessionStorage;
         let draft={body:'',rich_text:null,parent_id:null,key:root.crypto.randomUUID()};
         try{const saved=JSON.parse(store.getItem(key)||'null');if(saved&&typeof saved.body==='string')draft={...draft,...saved};}catch{}
-        let opened=false,posts=[],cursor='',pageStart='',hasMore=false,canPost=false,canRead=false,posting=false,destroyed=false,timer,quill,rendered='';
+        let opened=false,posts=[],cursor='',oldest='',previousAfter='',hasOlder=false,canPost=false,canRead=false,posting=false,destroyed=false,timer,quill,rendered='';
         const pendingReactions=new Set();
-        let pendingRefresh=null;
+        let pendingRefresh=null,lastReactionCheck=0,failedPolls=0,controlsEnabled=false;
         const exposed=new Set(),exposureTimers=new Map();let observer=null;
         const title='Genel Tartışma Forumu ('+label(phase)+')';
         host.classList.add('case-forum');host.dataset.forumPhase=phase;
-        host.innerHTML=`<div class="forum-heading"><div><span class="eyebrow">Vaka arkadaşlarıyla tartışma</span><h3>${title}</h3></div><button type="button" class="secondary" data-forum-refresh>Yenile</button></div><p class="muted">${phase==='before'?'Bireysel AI sohbetinden önce bu vakaya ilişkin görüşlerinizi paylaşın. Bu aşamayı tamamlayıp AI sohbetine geçtikten sonra bu alana yeni mesaj yazamazsınız.':'Bireysel AI sohbetinin ardından bu vakaya ilişkin görüşlerinizi arkadaşlarınızla paylaşın.'} Birden fazla mesaj yazabilir ve bir mesaja yanıt verebilirsiniz. Gerçek çocukların veya okulların kimliğini belirleyen bilgi paylaşmayın.</p>${questionHtml(phase)}<p class="forum-permission" role="status"></p><p class="forum-count muted"></p><div class="forum-error" role="alert" hidden></div><div class="forum-feed" aria-label="${title} mesajları"></div><button type="button" class="secondary" data-forum-more hidden>Daha fazla mesaj yükle</button><div class="forum-composer" hidden><div class="forum-reply-target" hidden></div><label for="forum_body_${phase}">${phase==='after'?'Nihai görüşünüz / yanıtınız':'Görüşünüz / yanıtınız'}</label><textarea id="forum_body_${phase}"></textarea><div class="row spaced"><button type="button" data-forum-send>Mesajı paylaş</button><button type="button" class="secondary" data-forum-clear>Taslağı temizle</button><span class="muted forum-draft-status"></span></div></div>`;
+        host.innerHTML=`<div class="forum-heading"><div><span class="eyebrow">Vaka arkadaşlarıyla tartışma</span><h3>${title}</h3></div><button type="button" class="secondary" data-forum-refresh>Yenile</button></div><p class="muted">${phase==='before'?'Bireysel AI sohbetinden önce bu vakaya ilişkin görüşlerinizi paylaşın. Bu aşamayı tamamlayıp AI sohbetine geçtikten sonra bu alana yeni mesaj yazamazsınız.':'Bireysel AI sohbetinin ardından bu vakaya ilişkin görüşlerinizi arkadaşlarınızla paylaşın.'} Birden fazla mesaj yazabilir ve bir mesaja yanıt verebilirsiniz. Gerçek çocukların veya okulların kimliğini belirleyen bilgi paylaşmayın.</p>${questionHtml(phase)}<p class="forum-permission" role="status"></p><p class="forum-count muted"></p><div class="forum-error" role="alert" hidden></div><div class="forum-feed" aria-label="${title} mesajları"></div><button type="button" class="secondary" data-forum-more hidden>Daha eski mesajları yükle</button><div class="forum-composer" hidden><div class="forum-reply-target" hidden></div><label for="forum_body_${phase}">${phase==='after'?'Nihai görüşünüz / yanıtınız':'Görüşünüz / yanıtınız'}</label><textarea id="forum_body_${phase}"></textarea><div class="row spaced"><button type="button" data-forum-send>Mesajı paylaş</button><button type="button" class="secondary" data-forum-clear>Taslağı temizle</button><span class="muted forum-draft-status"></span></div></div>`;
         const find=selector=>host.querySelector(selector),feed=find('.forum-feed'),error=find('.forum-error'),source=find('textarea'),composer=find('.forum-composer'),replyTarget=find('.forum-reply-target'),send=find('[data-forum-send]');
         const expanded=new Set();
-        function fitMessage(body){
+        const previewHeight=body=>Math.ceil(8*parseFloat(root.getComputedStyle(body).lineHeight));
+        function fitMessage(body,height=body.getBoundingClientRect().height,limit=previewHeight(body)){
             const message=body.parentElement,card=message.closest('[data-forum-post]');
-            const limit=Math.ceil(8*parseFloat(root.getComputedStyle(body).lineHeight));
-            const long=body.getBoundingClientRect().height>limit+1;
+            const long=height>limit+1;
             const open=expanded.has(card.dataset.forumPost),folded=long&&!open;
             message.classList.toggle('is-folded',folded);
             message.style.maxHeight=folded?limit+'px':'';
@@ -75,7 +76,7 @@
         }
         // Measure the full text inside the clipped wrapper so wrapping, lists and zoom are respected.
         const sizeObserver=typeof root.ResizeObserver==='function'?new root.ResizeObserver(entries=>{
-            for(const {target} of entries)if(feed.contains(target))fitMessage(target);
+            for(const {target,contentRect} of entries)if(feed.contains(target))fitMessage(target,contentRect?.height);
         }):null;
         function toggleExpansion(card){
             const id=card.dataset.forumPost;
@@ -99,8 +100,10 @@
         source.value=draft.body;
         const persist=(renew=false)=>{if(renew)draft.key=root.crypto.randomUUID();if(draft.body.trim()||draft.parent_id)store.setItem(key,JSON.stringify(draft));else store.removeItem(key);};
         const showError=message=>{if(destroyed)return;error.textContent=message;error.hidden=!message;};
+        const canWrite=()=>canPost&&!posting&&!options.readOnly?.();
         const updateControls=()=>{
-            if(destroyed)return;const enabled=canPost&&!posting&&!(options.readOnly?.());
+            if(destroyed)return;const enabled=canWrite();
+            controlsEnabled=enabled;
             composer.hidden=!canPost&&(!canRead||!draft.body.trim());source.disabled=!enabled;if(quill){quill.enable(enabled);quill.root.setAttribute('aria-readonly',String(!enabled));}
             send.disabled=!enabled||!draft.body.trim();send.textContent=posting?'Paylaşılıyor…':'Mesajı paylaş';
             find('[data-forum-clear]').disabled=posting;
@@ -114,53 +117,105 @@
         const ensureEditor=()=>{
             if(!quill&&editor?.mount&&(canPost||(canRead&&draft.body.trim())))quill=editor.mount(source,{delta:draft.rich_text,onChange:delta=>{draft.rich_text=delta;},onError:e=>showError(e.message)});
         };
-        const draw=()=>{
+        const draw=(history=false)=>{
             if(destroyed)return;
-            const top=feed.scrollTop,html=postHtml(posts,canPost&&!posting,editor,highlightUser);
+            const top=feed.scrollTop,wasAtEnd=feed.scrollHeight-feed.clientHeight-top<20;
+            const html=postHtml(posts,canPost&&!posting,editor,highlightUser);
             if(rendered!==html){
+                const follow=!history&&wasAtEnd;
+                const feedTop=feed.getBoundingClientRect().top;
+                const anchor=follow?null:Array.from(feed.children).find(card=>card.dataset.forumPost&&card.getBoundingClientRect().bottom>feedTop);
+                const anchorTop=anchor?.getBoundingClientRect().top;
+                feed.hidden=!canRead;
                 rendered=html;sizeObserver?.disconnect();feed.innerHTML=html;editor?.decorate?.(feed);
-                if(sizeObserver)feed.querySelectorAll('.forum-post-body').forEach(body=>{
-                    fitMessage(body);sizeObserver.observe(body);
-                });
-                feed.scrollTop=top;observePosts();
+                if(sizeObserver){
+                    const sizes=Array.from(feed.querySelectorAll('.forum-post-body'),body=>({body,height:body.getBoundingClientRect().height,limit:previewHeight(body)}));
+                    for(const {body,height,limit} of sizes){fitMessage(body,height,limit);sizeObserver.observe(body);}
+                }
+                if(follow)feed.scrollTop=feed.scrollHeight;
+                else if(anchor){
+                    const same=Array.from(feed.children).find(card=>card.dataset.forumPost===anchor.dataset.forumPost);
+                    if(same)feed.scrollTop+=same.getBoundingClientRect().top-anchorTop;
+                }
+                observePosts();
             }
-            feed.hidden=!canRead;find('.forum-count').textContent=canRead?`${posts.length}${hasMore?'+':''} mesaj`:'';find('[data-forum-more]').hidden=!hasMore||!canRead;
+            feed.hidden=!canRead;find('.forum-count').textContent=canRead?`${posts.length}${hasOlder?'+':''} mesaj`:'';find('[data-forum-more]').hidden=!hasOlder||!canRead;
             ensureEditor();updateControls();
         };
         const merge=rows=>{const existing=new Map(posts.map(post=>[post.id,post]));for(const post of rows)existing.set(post.id,{...existing.get(post.id),...post});posts=[...existing.values()].sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));};
-        const load=async(reset)=>{
-            let after=reset?'':hasMore?cursor:pageStart;
-            let remaining=reset?Math.max(posts.length,1):1;
+        const load=async(reset,history)=>{
+            if(history&&!hasOlder)return;
+            const latest=!cursor&&!history;
+            const revisit=!history&&(reset||Date.now()-lastReactionCheck>=20000);
+            // On a normal poll only fetch posts beyond the last confirmed server cursor.
+            // Occasionally re-read the recent page to pick up other students’ votes.
+            let after=cursor;
+            if(revisit)after=!reset&&posts.length>100?posts[posts.length-101].id:previousAfter;
+            let query=history?{before:oldest}:latest?{latest:1}:after?{after}:{};
+            let changed=false,lastDraw=Date.now();
             try{
-                do{
-                    const data=await api('forum',undefined,{app_id:appId,phase,...(after?{after}:{})});
+                for(;;){
+                    const data=await api('forum',undefined,{app_id:appId,phase,...query});
                     if(destroyed)return;
-                    canRead=data.can_read;canPost=data.can_post;hasMore=data.has_more;
+                    changed=changed||canRead!==data.can_read||canPost!==data.can_post||!rendered;
+                    canRead=data.can_read;canPost=data.can_post;
                     find('.forum-permission').textContent=data.reason||'';
                     if(!canRead){
-                        posts=[];cursor='';pageStart='';
+                        posts=[];cursor='';oldest='';previousAfter='';hasOlder=false;
                         if(data.first_post_required&&draft.parent_id){draft.parent_id=null;persist(true);}
                     }else{
-                        pageStart=after;merge(data.posts);
-                        cursor=data.next_after||after;
+                        if(latest||history){
+                            oldest=data.posts[0]?.id||oldest;
+                            previousAfter=data.previous_after||'';hasOlder=!!data.has_more;
+                        }
+                        if(data.posts.length){
+                            merge(data.posts);changed=true;
+                        }
                     }
                     options.onState?.(data);
                     if(!opened&&(canRead||canPost)){
                         opened=true;options.onInteraction?.('forum_open',{phase,discussion_visible:canRead,visibility_observer_available:!!observer});
                     }
-                    remaining-=data.posts.length;
-                    if(!hasMore||!canRead||!reset||after===cursor)break;
-                    after=cursor;
-                }while(remaining>0);
-                showError('');draw();
-            }catch(e){showError(e.message);}
+                    if(!canRead||history)break;
+                    const next=data.next_after||data.posts.at(-1)?.id;
+                    if(!next||next===query.after)break;
+                    // While replaying older rows, the local cursor must not move backwards if a page fails.
+                    if(!revisit||latest||!data.has_more)cursor=next;
+                    if(latest||!data.has_more)break;
+                    if(changed&&Date.now()-lastDraw>=250){
+                        draw();changed=false;lastDraw=Date.now();
+                    }
+                    query={after:next};
+                }
+                if(revisit)lastReactionCheck=Date.now();
+                failedPolls=0;showError('');
+            }catch(e){
+                if(destroyed)return;
+                failedPolls=Math.min(failedPolls+1,3);
+                showError(e.message);
+            }
+            if(changed||history)draw(history);
+            else if(controlsEnabled!==canWrite())updateControls();
         };
-        const refresh=(reset=false)=>{
+        const schedulePoll=()=>{
+            root.clearTimeout(timer);
+            if(destroyed||root.document.hidden)return;
+            const interval=options.pollMs||(canRead?3000:12000);
+            timer=root.setTimeout(()=>refresh(),interval*2**failedPolls*(1+Math.random()/3));
+        };
+        const refresh=(reset=false,history=false)=>{
             if(destroyed)return Promise.resolve();
-            if(pendingRefresh)return reset?pendingRefresh.then(()=>refresh(true)):pendingRefresh;
-            pendingRefresh=load(reset).finally(()=>{pendingRefresh=null;});
+            if(pendingRefresh)return reset||history?pendingRefresh.then(()=>refresh(reset,history)):pendingRefresh;
+            root.clearTimeout(timer);
+            pendingRefresh=load(reset,history).finally(()=>{pendingRefresh=null;schedulePoll();});
             return pendingRefresh;
         };
+        const resume=()=>{
+            root.clearTimeout(timer);
+            if(!root.document.hidden)refresh();
+        };
+        root.document.addEventListener('visibilitychange',resume);
+        root.addEventListener('online',resume);
         source.addEventListener('input',()=>{if(destroyed)return;draft.body=source.value;if(!editor?.has?.(source))draft.rich_text=null;persist(true);options.onInteraction?.('forum_draft_changed',{phase,field:'forum_body_'+phase,characters:Array.from(draft.body).length,parent_id:draft.parent_id},true);updateControls();});
         source.onfocus=()=>options.onInteraction?.('forum_focus',{phase,field:'forum_body_'+phase});
         feed.addEventListener('click',event=>{const button=event.target.closest?.('[data-reply-id]');if(!button||!canPost||posting||options.readOnly?.())return;draft.parent_id=button.dataset.replyId;persist(true);options.onInteraction?.('forum_reply_selected',{phase,parent_id:draft.parent_id});updateControls();editor?.focus?.(source);composer.scrollIntoView?.({block:'nearest'});});
@@ -186,7 +241,7 @@
                 }
             }
         });
-        find('[data-forum-refresh]').onclick=()=>refresh(true);find('[data-forum-more]').onclick=()=>refresh();
+        find('[data-forum-refresh]').onclick=()=>refresh(true);find('[data-forum-more]').onclick=()=>refresh(false,true);
         find('[data-forum-clear]').onclick=async()=>{if(posting)return;if(draft.body.trim()&&options.confirm&&!(await options.confirm('Gönderilmemiş forum taslağı temizlensin mi?')))return;draft={body:'',rich_text:null,parent_id:null,key:root.crypto.randomUUID()};store.removeItem(key);source.value='';if(quill)editor.setText(source,'');options.onInteraction?.('forum_draft_changed',{phase,field:'forum_body_'+phase,characters:0,cleared:true});updateControls();};
         send.onclick=async()=>{
             if(posting||!canPost||options.readOnly?.()||!draft.body.trim())return;
@@ -204,8 +259,8 @@
             }catch(e){showError(e.message+' Mesaj taslağınız korunuyor.');}
             finally{posting=false;if(!destroyed)draw();}
         };
-        const ready=refresh();timer=root.setInterval(()=>{if(!root.document?.hidden)refresh();},options.pollMs||12000);
-        return {ready,phase,refresh,hasDraft:()=>!!draft.body.trim()||posting,focus:()=>editor?.focus?.(source),destroy(){if(destroyed)return;persist();destroyed=true;root.clearInterval(timer);clearExposure();observer?.disconnect();sizeObserver?.disconnect();root.document.removeEventListener('visibilitychange',exposurePresence);root.removeEventListener('focus',exposurePresence);root.removeEventListener('blur',clearExposure);editor?.unmount?.(source);}};
+        const ready=refresh();
+        return {ready,phase,refresh,hasDraft:()=>!!draft.body.trim()||posting,focus:()=>editor?.focus?.(source),destroy(){if(destroyed)return;persist();destroyed=true;root.clearTimeout(timer);root.document.removeEventListener('visibilitychange',resume);root.removeEventListener('online',resume);clearExposure();observer?.disconnect();sizeObserver?.disconnect();root.document.removeEventListener('visibilitychange',exposurePresence);root.removeEventListener('focus',exposurePresence);root.removeEventListener('blur',clearExposure);editor?.unmount?.(source);}};
     }
     const forum={mount,hasDraft,threadRows,postHtml};if(typeof module!=='undefined'&&module.exports)module.exports=forum;if(root)root.VakaForum=forum;
 })(typeof globalThis!=='undefined'?globalThis:this);

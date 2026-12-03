@@ -120,14 +120,29 @@ final class Forum {
         return ['id'=>$row['id'],'parent_id'=>$row['parent_id'],'author_id'=>$row['user_id'],'author'=>$row['author'],'body'=>$row['body'],'rich_text'=>$rich?:null,'created_at'=>$row['created_at'],'is_own'=>$row['user_id']===$u['id']];
     }
 
-    public function listing(array $u,string $appId,string $phase,string $after=''): array {
+    public function listing(array $u,string $appId,string $phase,string $after='',bool $latest=false,string $before=''): array {
         $a=$this->app->access($u,$appId);$board=$this->board($a,$phase);$permission=$this->permission($u,$a,$board);
         $out=['id'=>$board['id'],'phase'=>$phase,'title'=>'Genel Tartışma Forumu ('.($phase==='before'?'Önce':'Sonra').')','questions'=>self::QUESTIONS[$phase],'posts'=>[],'has_more'=>false,'next_after'=>'']+$permission;
         if(!$permission['can_read'])return $out;
+        $backward=$latest||$before!=='';
+        demand(!($backward&&$after!=='')&&!($latest&&$before!==''),'Forum sayfalama yönü geçersiz');
         $where='p.forum_id=?';$params=[$board['id']];
-        if($after!==''){$cursor=$this->app->db->one('SELECT id,created_at FROM forum_posts WHERE id=? AND forum_id=?',[$after,$board['id']]);demand((bool)$cursor,'Forum sayfa işareti geçersiz');$where.=' AND (p.created_at>? OR (p.created_at=? AND p.id>?))';array_push($params,$cursor['created_at'],$cursor['created_at'],$cursor['id']);}
-        $rows=$this->app->db->all('SELECT p.*,u.name author FROM forum_posts p JOIN users u ON u.id=p.user_id WHERE '.$where.' ORDER BY p.created_at,p.id LIMIT 101',$params);
-        $out['has_more']=count($rows)>100;if($out['has_more'])array_pop($rows);
+        $cursorId=$before!==''?$before:$after;
+        if($cursorId!==''){
+            $cursor=$this->app->db->one('SELECT id,created_at FROM forum_posts WHERE id=? AND forum_id=?',[$cursorId,$board['id']]);
+            demand((bool)$cursor,'Forum sayfa işareti geçersiz');
+            $op=$backward?'<':'>';
+            $where.=" AND (p.created_at $op ? OR (p.created_at=? AND p.id $op ?))";
+            array_push($params,$cursor['created_at'],$cursor['created_at'],$cursor['id']);
+        }
+        $order=$backward?'p.created_at DESC,p.id DESC':'p.created_at,p.id';
+        $rows=$this->app->db->all('SELECT p.*,u.name author FROM forum_posts p JOIN users u ON u.id=p.user_id WHERE '.$where.' ORDER BY '.$order.' LIMIT 101',$params);
+        $out['has_more']=count($rows)>100;
+        $extra=$out['has_more']?array_pop($rows):null;
+        if($backward){
+            $rows=array_reverse($rows);
+            $out['previous_after']=$extra['id']??'';
+        }
         $states=ForumReactions::summaries($this->app->db,array_column($rows,'id'),$u['id']);
         $out['posts']=array_map(fn($row)=>$this->project($row,$u)+['reactions'=>$states[$row['id']]??ForumReactions::EMPTY_STATE],$rows);
         if($rows)$out['next_after']=$rows[count($rows)-1]['id'];return $out;

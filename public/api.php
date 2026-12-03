@@ -46,7 +46,7 @@ try{
             echo $file['content'];exit;
         case 'view':$result=$app->view($u,$id);break;
         case 'save':case 'initial':case 'submit':$result=$app->save($u,$id,$p,$op);break;
-        case 'forum':$result=(new Forum($app))->listing($u,$id,(string)($_GET['phase']??''),(string)($_GET['after']??''));break;
+        case 'forum':$result=(new Forum($app))->listing($u,$id,(string)($_GET['phase']??''),(string)($_GET['after']??''),($_GET['latest']??'')==='1',(string)($_GET['before']??''));break;
         case 'forum_reaction':$result=(new Forum($app))->react($u,$id,$p);break;
         case 'forum_post':$result=(new Forum($app))->post($u,$id,$p);break;
         case 'chat':$result=$app->chat($u,$id,$p);break;

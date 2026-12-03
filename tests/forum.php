@@ -116,6 +116,16 @@ $board=$db->one("SELECT id FROM case_forums WHERE case_id='test-case-2' AND phas
 for($i=0;$i<205;$i++)$db->insert('forum_posts',['id'=>uid(),'forum_id'=>$board,'app_id'=>$other['id'],'user_id'=>$u['id'],'version_id'=>$other['version_id'],'parent_id'=>null,'client_key'=>uid(),'body'=>'Page '.$i,'rich_text'=>'{}','created_at'=>'2026-01-01T00:00:00.000000Z']);
 $ids=[];$cursor='';do{$page=$forum->listing($u,$other['id'],'before',$cursor);$ids=array_merge($ids,array_column($page['posts'],'id'));$cursor=$page['next_after'];}while($page['has_more']);
 checkForum(count($ids)===206&&count(array_unique($ids))===206,'cursor pagination has no loss or duplicates at timestamp ties');
+$recent=$forum->listing($u,$other['id'],'before','',true);
+$recentIds=array_column($recent['posts'],'id');
+checkForum($recentIds===array_slice($ids,-100)&&$recent['previous_after']===$ids[105]&&$recent['has_more'],'live view starts at the latest hundred in chronological order');
+$older=$forum->listing($u,$other['id'],'before','',false,$recentIds[0]);
+checkForum(array_column($older['posts'],'id')===array_slice($ids,6,100),'older history is contiguous even at timestamp ties');
+$oldest=$forum->listing($u,$other['id'],'before','',false,$older['posts'][0]['id']);
+checkForum(!$oldest['has_more']&&$oldest['previous_after']===''&&array_column($oldest['posts'],'id')===array_slice($ids,0,6),'oldest page reaches the beginning');
+$quiet=$forum->listing($u,$other['id'],'before',$recent['next_after']);
+checkForum(!$quiet['posts']&&!$quiet['has_more'],'an idle poll does not resend previously delivered messages');
+denyForum(fn()=>$forum->listing($u,$other['id'],'before','',false,$one['id']),422,'history cursor cannot cross forum');
 denyForum(fn()=>$forum->listing($u,$other['id'],'before',$one['id']),422,'cursor cannot cross forum');
 checkForum(!$db->all('PRAGMA foreign_key_check'),'all database relationships valid');
 echo "OK FORUM $checks checks\n";

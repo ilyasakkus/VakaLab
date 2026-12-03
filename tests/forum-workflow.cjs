@@ -13,6 +13,7 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log(`PASS FORUM WORKFLOW ${
  api=async(op,p,q)=>op==='forum'?{can_read:true,can_post:q.phase==='before'?!work.application.initial_at:true,posts:forumRows.filter(row=>row.phase===q.phase),own_post_count:forumRows.filter(row=>row.phase===q.phase).length,has_more:false}:op==='forum_post'?{post:(()=>{const post={phase:p.phase,id:'f'+forumRows.length,author_id:me.id,author:'Öğrenci',is_own:true,parent_id:p.parent_id,body:p.body,rich_text:p.rich_text,created_at:'2026-11-20T10:00:00Z'};forumRows.push(post);return post;})()}:{};
  section='initial';renderWork();`);
  await run('forumViews[0].ready');
+ check(!w.document.querySelector('#work-previous, #work-next')&&w.document.querySelector('[data-section=initial]').getAttribute('aria-current')==='step','case tabs show the current step without previous and next controls');
  check(!['problem','decision','reason'].some(id=>w.document.querySelector('#'+id))&&w.document.querySelectorAll('.ql-editor').length===1,'before section has one forum composer and no individual answer inputs');
  check(w.document.querySelectorAll('.forum-questions h4').length===3&&w.document.querySelector('[data-section=initial]').getAttribute('aria-label').includes('Genel Tartışma Forumu (Önce)'),'three question headings guide discussion inside correctly named step');
  run("VakaEditor.get(document.querySelector('#forum_body_before')).insertText(0,'Ortak görüş','user')");
